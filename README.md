@@ -77,22 +77,51 @@ Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 w
 |--------|------|
 | `docs/` | Design documents (this table above) |
 | `engine/` | `twinlab_engine` Python package: twin models, RK4 solver, offline simulation, tests |
+| `backend/` | FastAPI app (`app/`), Alembic migrations, tests |
+| `frontend/` | React + Vite + TypeScript + Tailwind SPA |
 | `notebooks/` | Model validation notebooks; `figures/` holds PNGs for the thesis |
+| `scripts/` | `dev.sh` local launcher |
+| `docker-compose.yml` | PostgreSQL 16 + TimescaleDB + pgvector (and an optional all-in-Docker stack) |
 
 ## Run locally
 
-Current state: **MVP Step 1 done** (pendulum model, standalone). Backend and frontend
-arrive in Step 2 of the [MVP plan](docs/10_mvp_plan.md). Needs [uv](https://docs.astral.sh/uv/).
+Current state: **MVP Step 2 done**: project skeleton with database, API health check and
+frontend shell. See the [MVP plan](docs/10_mvp_plan.md) for what comes next.
 
-Engine tests, lint and type check:
+Needs [Docker](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/) and Node.js 24 (npm).
+
+**Start everything** (database in Docker on port 5433, then backend :8000 and frontend :5173):
 ```bash
-cd engine && uv sync && uv run pytest
+./scripts/dev.sh
+```
+Open http://localhost:5173 and look for "API ok". API docs: http://localhost:8000/api/docs.
+Ctrl+C stops the apps. The database keeps running; stop it with `docker compose stop db`.
+
+The database uses port **5433** so it doesn't clash with a locally installed PostgreSQL on 5432.
+
+**Or run all of it in Docker** (no local Python/Node needed):
+```bash
+docker compose --profile app up --build
+```
+
+**Tests and checks** (the backend tests need the database running):
+```bash
+cd engine && uv sync && uv run pytest && uv run ruff check . && uv run mypy
 ```
 ```bash
-cd engine && uv run ruff check . && uv run mypy
+cd backend && uv sync && uv run pytest && uv run ruff check . && uv run mypy
+```
+```bash
+cd frontend && npm ci && npm run lint && npm run typecheck && npm run build
+```
+CI runs the same checks on every push (`.github/workflows/ci.yml`).
+
+**After changing the API**, with the backend running, regenerate the frontend types:
+```bash
+cd frontend && npm run gen:api
 ```
 
-Validation notebook (θ(t), phase portrait, period vs amplitude, energy, damping):
+**Validation notebook** (θ(t), phase portrait, period vs amplitude, energy, damping):
 ```bash
 cd engine && uv sync --group notebook && uv run jupyter lab ../notebooks
 ```

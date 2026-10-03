@@ -1,0 +1,48 @@
+{
+  "app": {
+    "name": "TwinLab",
+    "tagline": "Digital twin laboratory",
+    "footer": "Diploma project · interactive digital twin laboratory"
+  },
+  "lang": {
+    "label": "Interface language"
+  },
+  "home": {
+    "title": "Interactive digital twin laboratory",
+    "subtitle": "Do university lab work on live digital twins in the browser, with an AI tutor that knows your course.",
+    "features": {
+      "twins": {
+        "title": "Digital twins",
+        "text": "Real-time physics models of lab benches, with 3D and live charts."
+      },
+      "tutor": {
+        "title": "AI tutor",
+        "text": "Hints based on course materials and the state of your experiment."
+      },
+      "bench": {
+        "title": "Real bench",
+        "text": "A physical bench kept in sync with its twin over MQTT."
+      }
+    }
+  },
+  "status": {
+    "title": "System status",
+    "checking": "Checking the API…",
+    "ok": "API ok",
+    "dbDown": "API is up, but the database is unreachable",
+    "unreachable": "API unreachable",
+    "unreachableHint": "Start the backend: ./scripts/dev.sh",
+    "database": "Database",
+    "timescaledb": "TimescaleDB",
+    "vector": "pgvector",
+    "twins": "Twin models",
+    "version": "API version",
+    "connected": "connected",
+    "missing": "not enabled",
+    "recheck": "Check again"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "Back to home"
+  }
+}

@@ -76,7 +76,7 @@ dimploma/
 ├── seed/           labs/*.yaml, users.yaml
 ├── notebooks/
 ├── docs/
-└── docker-compose.yml   postgres (timescale/timescaledb-ha:pg16) · backend · frontend (dev)
+└── docker-compose.yml   postgres (timescale/timescaledb-ha:pg16, port 5433) · backend · frontend (dev)
 ```
 - `backend/app/core/`: `config.py` (pydantic-settings, `.env`), `db.py` (SQLAlchemy 2 async + asyncpg), `security.py` (bcrypt/argon2, JWT), `deps.py` (`current_user`, `require_role`).
 - `GET /api/health` returns DB status.
