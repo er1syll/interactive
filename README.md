@@ -85,10 +85,11 @@ Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 w
 
 ## Run locally
 
-Current state: **MVP Step 6 done**: the web app has login (session kept across reloads), a
-student dashboard and lab intro page (Markdown + formulas, per-student variant, start/continue),
-and the teacher's assignment list and submissions table, in Russian and English. Underneath:
-the live pendulum stream over WebSocket (Step 5), the core API, the schema and the seed data.
+Current state: **MVP Step 7 done**: the live lab workspace. A student opens Lab 1 and runs
+the pendulum on the server: 3D view (60 fps, with a 2D fallback), a scrolling live chart,
+controls generated from the parameter schema (damping changes live, other values on Reset),
+start/pause/resume/stop/reset, run results with CSV export, and tasks whose answers save as
+you type. Underneath: login, dashboards, the WebSocket stream, the core API and the seed data.
 See the [MVP plan](docs/10_mvp_plan.md) for what comes next.
 
 Needs [Docker](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/) and Node.js 24 (npm).

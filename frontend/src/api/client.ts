@@ -67,11 +67,12 @@ function parseRetryAfter(value: string | null): number | null {
   return Number.isFinite(seconds) ? seconds : null
 }
 
-export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+/** Send a request with the access token, renewing it once on 401. */
+async function request(path: string, options: RequestOptions, accept: string): Promise<Response> {
   const { method = 'GET', body, signal, auth = true } = options
 
   const send = () => {
-    const headers: Record<string, string> = { Accept: 'application/json' }
+    const headers: Record<string, string> = { Accept: accept }
     if (body !== undefined) headers['Content-Type'] = 'application/json'
     const token = useAuthStore.getState().token
     if (auth && token) headers.Authorization = `Bearer ${token}`
@@ -88,11 +89,28 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     // The access token expired: renew it once and try again.
     if (await refreshSession()) response = await send()
   }
+  return response
+}
 
-  const data: unknown =
-    response.status === 204 ? undefined : await response.json().catch(() => null)
-  if (!response.ok) {
-    throw new ApiError(response.status, data, parseRetryAfter(response.headers.get('Retry-After')))
-  }
-  return data as T
+async function failure(response: Response): Promise<ApiError> {
+  const data: unknown = await response.json().catch(() => null)
+  return new ApiError(response.status, data, parseRetryAfter(response.headers.get('Retry-After')))
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await request(path, options, 'application/json')
+  if (!response.ok) throw await failure(response)
+  return (response.status === 204 ? undefined : await response.json().catch(() => null)) as T
+}
+
+/** Download a file the API serves (e.g. a run's telemetry CSV). */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const response = await request(path, {}, '*/*')
+  if (!response.ok) throw await failure(response)
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

@@ -141,6 +141,18 @@
         "b": "Damping coefficient b",
         "g": "Gravity g",
         "theta0": "Initial angle θ₀"
+      },
+      "signals": {
+        "theta": "Angle θ",
+        "omega": "Angular velocity ω",
+        "Ek": "Kinetic energy",
+        "Ep": "Potential energy",
+        "E": "Total energy"
+      },
+      "groups": {
+        "Geometry": "Geometry",
+        "Environment": "Environment",
+        "Start": "Initial conditions"
       }
     }
   },
@@ -148,7 +160,58 @@
     "backToLab": "Back to the lab description",
     "attempt": "Attempt {{number}}",
     "comingSoonTitle": "The interactive pendulum will be here",
-    "comingSoonText": "The 3D model, live chart and parameter controls arrive in the next step (MVP step 7)."
+    "comingSoonText": "The 3D model, live chart and parameter controls arrive in the next step (MVP step 7).",
+    "viewport": "Pendulum model",
+    "view2d": "2D",
+    "view3d": "3D",
+    "unknownTwin": "This model is not supported in the interface yet.",
+    "energy": "Energy",
+    "kinetic": "kinetic",
+    "potential": "potential",
+    "start": "Start",
+    "pause": "Pause",
+    "resume": "Resume",
+    "stop": "Stop",
+    "reset": "Reset",
+    "resetHint": "Start the experiment again with the current parameter values",
+    "pendingReset": "New values apply after Reset.",
+    "run_running": "running",
+    "run_paused": "paused",
+    "connection": {
+      "connecting": "connecting…",
+      "ready": "connected",
+      "reconnecting": "reconnecting…",
+      "closed": "disconnected",
+      "failed": "offline"
+    },
+    "closed": {
+      "4401": "Your sign-in expired. Reload the page and sign in again.",
+      "4404": "You don't have access to this work.",
+      "4409": "This model is not available right now.",
+      "other": "Couldn't connect to the model."
+    },
+    "observer": "You are watching a student's work: controls are off.",
+    "readOnlySubmitted": "This work is submitted: the model is view-only.",
+    "parameters": "Parameters",
+    "appliesNow": "live",
+    "afterReset": "after reset",
+    "chart": "Live chart",
+    "pauseChart": "Freeze chart",
+    "resumeChart": "Resume chart",
+    "results": "Results",
+    "lastRun": "Latest run",
+    "noRunsYet": "Run an experiment to see results.",
+    "noMetrics": "The run was too short to compute results.",
+    "runFailed": "The run stopped because of an error.",
+    "runs": "All runs",
+    "runNumber": "Run {{number}}",
+    "downloadError": "Couldn't download the file.",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "saveError": "Not saved",
+    "answer": "Answer",
+    "answerPlaceholder": "Your answer",
+    "invalidNumber": "Enter a number, e.g. 2.01"
   },
   "teacher": {
     "assignmentsTitle": "Assignments",
@@ -187,5 +250,25 @@
   "notFound": {
     "title": "Page not found",
     "back": "Back to home"
+  },
+  "controlErrors": {
+    "param_locked": "This parameter is fixed by your variant.",
+    "param_not_live": "This parameter changes only before a run: press Reset.",
+    "param_invalid": "Value is out of range.",
+    "param_unknown": "Unknown parameter.",
+    "run_active": "A run is already going.",
+    "no_active_run": "No run right now: press Start.",
+    "read_only": "Controls are not available.",
+    "too_fast": "Too fast, wait a moment.",
+    "not_connected": "Not connected to the model.",
+    "timeout": "The server didn't answer. Try again.",
+    "disconnected": "Connection lost.",
+    "bad_message": "The server didn't understand the command."
+  },
+  "metrics": {
+    "period_s": "Period T, s",
+    "decay_ratio": "Ratio of successive amplitudes",
+    "log_decrement": "Logarithmic decrement",
+    "energy_loss_pct": "Energy loss, %"
   }
 }

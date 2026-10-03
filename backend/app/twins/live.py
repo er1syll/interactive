@@ -102,6 +102,8 @@ class ActiveRun:
     paused: bool = False
     seq: int = 0
     stop_logged: bool = False
+    last_frame: dict[str, Any] | None = None
+    """Latest frame, sent in ``hello`` so a reconnecting tab can draw a paused run."""
 
 
 def _error(code: str, message: str, req: str | None = None) -> dict[str, Any]:
@@ -182,6 +184,7 @@ class SessionHub:
             "status": "paused" if run.paused else "running",
             "t": self._sim_time(run),
             "params": run.params,
+            "frame": run.last_frame,
         }
 
     def _broadcast(self, message: dict[str, Any], *, droppable: bool = False) -> None:
@@ -291,13 +294,9 @@ class SessionHub:
     async def _on_frame(self, run: ActiveRun, frame: Frame) -> None:
         run.seq += 1
         run.recorder.add(frame)
+        run.last_frame = {"t": round(frame.t, 6), "v": frame.values}
         self._broadcast(
-            {
-                "type": "frames",
-                "run_id": str(run.id),
-                "seq": run.seq,
-                "frames": [{"t": round(frame.t, 6), "v": frame.values}],
-            },
+            {"type": "frames", "run_id": str(run.id), "seq": run.seq, "frames": [run.last_frame]},
             droppable=True,
         )
 

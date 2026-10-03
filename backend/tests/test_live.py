@@ -357,6 +357,9 @@ def test_coming_back_within_the_grace_period_keeps_the_run(api, student):
         hello = auth(ws, tok)
         assert hello["run"]["run_id"] == run_id
         assert hello["run"]["status"] == "paused"
+        # The last frame comes along, so the tab can draw where the run stopped.
+        assert hello["run"]["frame"]["t"] == hello["run"]["t"]
+        assert set(hello["run"]["frame"]["v"]) == {"theta", "omega", "Ek", "Ep", "E"}
         time.sleep(1.0)  # longer than the grace period
         assert run_status(run_id) is RunStatus.PAUSED
         ws.send_json({"type": "run.resume"})

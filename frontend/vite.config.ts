@@ -9,6 +9,11 @@ const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:8000'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    // The workspace chunk carries three.js + the chart (~280 KB gzipped) and loads
+    // only on /workspace; every other page stays small.
+    chunkSizeWarningLimit: 1100,
+  },
   server: {
     port: 5173,
     strictPort: true,

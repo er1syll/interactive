@@ -47,6 +47,7 @@ export const routes: RouteObject[] = [
                   },
                   {
                     path: '/workspace/:sessionId',
+                    handle: { wide: true },
                     lazy: async () => ({
                       Component: (await import('../features/workspace/WorkspacePage.tsx'))
                         .WorkspacePage,

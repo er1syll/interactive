@@ -13,6 +13,8 @@
     "gen:api": "npx --yes openapi-typescript@7 http://localhost:8000/api/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.1",
     "@tanstack/react-query": "^5.104.1",
     "i18next": "^26.4.2",
     "katex": "^0.19.0",
@@ -23,6 +25,8 @@
     "react-router": "^8.4.0",
     "rehype-katex": "^7.0.1",
     "remark-math": "^6.0.0",
+    "three": "^0.186.1",
+    "uplot": "^1.6.32",
     "zustand": "^5.0.15"
   },
   "devDependencies": {
@@ -34,6 +38,7 @@
     "@types/node": "^26.6.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "^6.1.1",
     "jsdom": "^30.1.1",
     "oxlint": "^1.86.0",

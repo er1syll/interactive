@@ -159,7 +159,7 @@ an `ack` / `error` with the same `req`. At most 20 control messages per second p
 ### Server → client
 | type | payload |
 |------|---------|
-| `hello` | `{session_id, role: "student"\|"observer", can_control, frame_rate, signals, params, locked, live, run: {run_id, status, t, params} \| null}` |
+| `hello` | `{session_id, role: "student"\|"observer", can_control, frame_rate, signals, params, locked, live, run: {run_id, status, t, params, frame} \| null}`; `frame` is the latest frame, so a reconnecting tab can draw a paused run |
 | `run.started` | `{run_id, params, t: 0}` |
 | `frames` | `{run_id, seq, frames: [{t, v: {theta: 0.17, omega: -0.4, ...}}]}` (~30/s; a slow client skips frames) |
 | `run.params` | `{run_id, params, changed, t}` |

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router'
+import { Link, NavLink, Outlet, useMatches, useNavigate } from 'react-router'
 
 import { homeFor, logout } from '../api/auth.ts'
 import { LanguageSwitch } from '../components/LanguageSwitch.tsx'
@@ -22,6 +22,7 @@ export function Layout() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [signingOut, setSigningOut] = useState(false)
+  const wide = useMatches().some((m) => (m.handle as { wide?: boolean } | undefined)?.wide)
 
   async function signOut() {
     setSigningOut(true)
@@ -78,7 +79,7 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+      <main className={`mx-auto w-full flex-1 px-4 py-8 ${wide ? 'max-w-[1440px]' : 'max-w-6xl'}`}>
         <Outlet />
       </main>
 
