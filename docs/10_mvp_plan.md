@@ -174,7 +174,8 @@ Subset of [08_backend_api.md](08_backend_api.md):
 - `engine/twinlab_engine/runner.py`: `RunLoop`, an asyncio task per run with drift-corrected pacing, applying pending controls each frame, calling `on_frame(frame)` and `on_stop(metrics)`.
 - `backend/app/twins/engine_client.py`: `EngineClient` interface + `InProcessEngine` implementation (dict of `run_id → RunLoop`). **This is the seam where Redis goes later.**
 - `backend/app/twins/recorder.py`: buffers frames, bulk-inserts into `telemetry` every 1 s (`COPY` via asyncpg).
-- `backend/app/sessions/ws.py`: `/ws/sessions/{id}?token=`, MVP message subset:
+- `backend/app/sessions/ws.py`: `/ws/sessions/{id}`, token sent in a first `auth` message
+  (not `?token=`, which would end up in access logs). MVP message subset:
   - client: `run.start`, `run.pause`, `run.resume`, `run.reset`, `run.stop`, `control.set`, `ping`
   - server: `hello`, `run.started`, `frames`, `run.summary`, `ack`, `error`, `pong`
 - Validation of `control.set` against `param_schema` (range, `x-live`, locked-by-variant) → `control_events` row.

@@ -14,6 +14,9 @@ TEST_DATABASE_URL = os.environ.get(
 # Must be set before anything imports app.core (settings and the engine are created on import).
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["APP_ENV"] = "test"
+# Live runs: 10x faster simulation and a short disconnect grace, so tests take seconds.
+os.environ["ENGINE_TIME_SCALE"] = "10"
+os.environ["WS_DISCONNECT_GRACE_S"] = "0.5"
 
 import asyncpg  # noqa: E402
 import httpx  # noqa: E402
@@ -88,9 +91,7 @@ def demo_db(migrated_database: None) -> None:
     asyncio.run(_seed_demo())
 
 
-@pytest.fixture
-async def clean(demo_db: None) -> AsyncIterator[None]:
-    """Before each test: no sessions/runs, assignment open with 3 attempts, demo users only."""
+async def _reset_activity() -> None:
     from sqlalchemy import text
 
     from app.auth.router import login_limiter
@@ -113,7 +114,19 @@ async def clean(demo_db: None) -> AsyncIterator[None]:
         await session.execute(text("UPDATE users SET is_active = true"))
         await session.commit()
     login_limiter.reset()
+
+
+@pytest.fixture
+async def clean(demo_db: None) -> AsyncIterator[None]:
+    """Before each test: no sessions/runs, assignment open with 3 attempts, demo users only."""
+    await _reset_activity()
     yield
+
+
+@pytest.fixture
+def clean_sync(demo_db: None) -> None:
+    """``clean`` for synchronous tests (WebSocket tests use Starlette's TestClient)."""
+    asyncio.run(_reset_activity())
 
 
 async def login(

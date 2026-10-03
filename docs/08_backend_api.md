@@ -130,46 +130,65 @@ Run start/stop/control goes over **WebSocket** (section 3), not REST.
 
 ## 3. WebSocket protocol: `/ws/sessions/{session_id}`
 
-Connect with `?token=<access JWT>` (browsers can't set headers on WS). The server checks that
-the session belongs to the user. Teachers can connect read-only (`?observe=1`).
+**Implemented in MVP Step 5** (`app/sessions/ws.py`, `app/twins/live.py`).
+
+1. Connect, then send `{"type": "auth", "token": "<access JWT>"}` within 5 s. The token goes in
+   the first message, not in the URL, so it never shows up in proxy or server access logs.
+2. The server replies `hello`, or closes with **4400** (first message wasn't `auth`),
+   **4401** (bad or expired token, disabled account), **4404** (no such session, or not yours),
+   or **4409** (twin not available).
+3. The student who owns an *active* session can control it. Teachers and admins of the
+   assignment can connect and watch (`can_control: false`). Every tab of a session sees the
+   same run.
 
 Every message is JSON with a `type`. Client messages may carry `req` (request id) and get
-an `ack` / `error` with the same `req`.
+an `ack` / `error` with the same `req`. At most 20 control messages per second per connection.
 
 ### Client → server
 | type | payload | Notes |
 |------|---------|-------|
-| `run.start` | `{params?, speed?}` | Uses variant params + allowed overrides → `run.started` |
-| `run.pause` / `run.resume` | — | |
-| `run.reset` | `{params?}` | Stops current run and starts a new one with changed non-live params |
+| `auth` | `{token}` | First message only |
+| `run.start` | `{params?}` | Variant values + the student's changes (locked ones can't change) → `run.started` |
+| `control.set` | `{params: {k: v}}` | Live parameters only (`x-live`, e.g. damping `b`), during a run → `run.params` |
+| `run.pause` / `run.resume` | — | → `run.status` |
+| `run.reset` | `{params?}` | Ends the current run (`run.summary`) and starts a new one from its params + changes |
 | `run.stop` | — | → `run.summary` |
-| `control.set` | `{params?: {k: v}, inputs?: {k: v}, via?: "tutor"}` | Live params / inputs, validated against schema |
-| `fault.inject` | `{kind, signal, magnitude}` | Teacher/sandbox only |
-| `stream.pause` / `stream.resume` | `{last_seq?}` | Tab hidden/visible. Resume returns missed frames or a snapshot |
-| `ping` | — | Every 15 s |
+| `ping` | — | → `pong` |
+| *later* `fault.inject`, `stream.pause` / `stream.resume` | | Not in the MVP |
 
 ### Server → client
 | type | payload |
 |------|---------|
-| `hello` | `{session, run?: current run, schema, server_time}` |
-| `run.started` | `{run_id, params, t0, frame_dt, signals}` |
-| `frames` | `{run_id, seq, frames: [{t, v: {theta: 0.17, omega: -0.4, ...}}]}` |
-| `run.metrics` | `{run_id, metrics}` (live, ~1/s) |
-| `run.summary` | `{run_id, status, metrics, duration_s}` |
-| `anomaly` | `{run_id, id, signal, severity, t_start, t_end, description}` |
-| `device.status` | `{device_id, status}` |
-| `ack` / `error` | `{req, code?, message?}` |
-| `pong` | — |
+| `hello` | `{session_id, role: "student"\|"observer", can_control, frame_rate, signals, params, locked, live, run: {run_id, status, t, params} \| null}` |
+| `run.started` | `{run_id, params, t: 0}` |
+| `frames` | `{run_id, seq, frames: [{t, v: {theta: 0.17, omega: -0.4, ...}}]}` (~30/s; a slow client skips frames) |
+| `run.params` | `{run_id, params, changed, t}` |
+| `run.status` | `{run_id, status: "paused"\|"running", t}`, always sent before the frames that follow it |
+| `run.summary` | `{run_id, status: "stopped"\|"failed", t, metrics, error}` |
+| `ack` / `error` | `{req}` / `{req, code, message}` |
+| `pong` | `{req}` |
+| *later* `run.metrics`, `anomaly`, `device.status` | Not in the MVP |
+
+Error codes: `bad_message`, `read_only`, `too_fast`, `no_active_run`, `run_active`,
+`param_unknown`, `param_locked`, `param_not_live`, `param_invalid`.
+
+Behaviour worth knowing:
+- If the student's last tab disconnects, the run **pauses**. If they don't come back within
+  `WS_DISCONNECT_GRACE_S` (60 s), it **stops**. Both are logged as `system` control events.
+- Every frame is written to `telemetry` (COPY, once per second); every action goes to `control_events`.
+- On server shutdown, active runs are stopped and saved. On startup, runs left `running` by a
+  crash are marked `failed`.
+- `ENGINE_TIME_SCALE` (default 1) speeds up simulation time for every run (tests use 10).
 
 Example:
 ```json
-{"type":"control.set","req":"c17","params":{"Kd":5}}
+{"type":"control.set","req":"c17","params":{"b":0.05}}
+{"type":"run.params","run_id":"8c1…","params":{"L":1.1,"m":1.0,"b":0.05,"g":9.81,"theta0":10.0},"changed":{"b":0.05},"t":4.06}
 {"type":"ack","req":"c17"}
-{"type":"frames","run_id":"8c1…","seq":412,"frames":[{"t":13.70,"v":{"omega":1.02,"omega_ref":1.0,"i":0.31,"V":3.9}}]}
+{"type":"frames","run_id":"8c1…","seq":123,"frames":[{"t":4.092,"v":{"theta":0.168,"omega":0.03,"Ek":0.0,"Ep":0.164,"E":0.164}}]}
 ```
 
-Frame size is kept small: signal names are sent once in `run.started`, so frames can switch to
-an array form `{"t":13.7,"v":[1.02,1.0,0.31,3.9]}` as an optimization.
+Try it without a UI: `cd backend && uv run python ../scripts/ws_client.py --seconds 10 --damping 0.05`.
 
 ## 4. Tutor SSE stream
 

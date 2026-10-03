@@ -27,6 +27,14 @@ class Settings(BaseSettings):
     jwt_refresh_days: int = 7
     login_failures_per_minute: int = 10
     """Failed logins allowed per email + IP address per minute."""
+    engine_frame_rate: float = 30.0
+    engine_time_scale: float = 1.0
+    """Simulation seconds per wall second for every run (tests use more to run faster)."""
+    engine_max_run_s: float = 900.0
+    """A run stops by itself after this much simulation time."""
+    ws_disconnect_grace_s: float = 60.0
+    """When the student's last tab disconnects, the run pauses and stops after this."""
+    telemetry_flush_s: float = 1.0
     seed_password: str | None = None
     """Shared password of demo users created by ``python -m app.seed``."""
 

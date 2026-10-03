@@ -85,9 +85,10 @@ Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 w
 
 ## Run locally
 
-Current state: **MVP Step 4 done**: login and the core API (assignments, lab sessions with a
-per-student variant, answer drafts, telemetry, teacher overview) on top of the schema and seed data.
-Browse it at http://localhost:8000/api/docs. See the [MVP plan](docs/10_mvp_plan.md) for what comes next.
+Current state: **MVP Step 5 done**: the pendulum runs on the server in real time and streams
+~30 frames/s over a WebSocket, with live parameter changes, pause/resume/reset, telemetry
+recording and control logging, on top of login, the core API, the schema and the seed data.
+API docs: http://localhost:8000/api/docs. See the [MVP plan](docs/10_mvp_plan.md) for what comes next.
 
 Needs [Docker](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/) and Node.js 24 (npm).
 
@@ -139,6 +140,12 @@ cd backend && uv sync && uv run pytest && uv run ruff check . && uv run mypy
 cd frontend && npm ci && npm run lint && npm run typecheck && npm run build
 ```
 CI runs the same checks on every push (`.github/workflows/ci.yml`).
+
+**Try a live run without a UI** (backend running, e.g. via `dev.sh`):
+```bash
+cd backend && uv run python ../scripts/ws_client.py --seconds 10 --damping 0.05
+```
+It prints the frame rate, live values, and the measured vs. exact period at the end.
 
 **After changing the API**, with the backend running, regenerate the frontend types:
 ```bash

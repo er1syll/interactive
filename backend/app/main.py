@@ -2,28 +2,59 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
+from sqlalchemy import update
+from sqlalchemy.exc import SQLAlchemyError
 
 from . import __version__, health
 from .assessment.router import router as assessment_router
 from .auth.router import router as auth_router
-from .core.db import engine
+from .core.config import get_settings
+from .core.db import SessionLocal, engine
 from .labs.router import router as assignments_router
+from .models import TwinRun
+from .models.enums import RunStatus
 from .sessions.router import router as sessions_router
+from .sessions.ws import router as sessions_ws_router
+from .twins.engine_client import InProcessEngine
+from .twins.live import LiveRegistry
 from .twins.router import router as runs_router
 from .users.router import router as users_router
 
+log = logging.getLogger("twinlab")
+
+
+async def mark_interrupted_runs() -> None:
+    """Runs left 'running' by a previous process (crash, restart) can't continue."""
+    try:
+        async with SessionLocal() as db:
+            result = await db.execute(
+                update(TwinRun)
+                .where(TwinRun.status.in_([RunStatus.RUNNING, RunStatus.PAUSED]))
+                .values(status=RunStatus.FAILED, ended_at=datetime.now(UTC))
+            )
+            await db.commit()
+        if result.rowcount:  # type: ignore[attr-defined]
+            log.warning("marked %d interrupted run(s) as failed", result.rowcount)  # type: ignore[attr-defined]
+    except (SQLAlchemyError, OSError):
+        log.warning("database unavailable at startup; skipped marking interrupted runs")
+
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    await mark_interrupted_runs()
     yield
+    await app.state.live.shutdown()
     await engine.dispose()
 
 
 def create_app() -> FastAPI:
+    settings = get_settings()
     app = FastAPI(
         title="TwinLab API",
         version=__version__,
@@ -32,6 +63,14 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json",
         lifespan=lifespan,
     )
+    app.state.live = LiveRegistry(
+        InProcessEngine(
+            frame_rate=settings.engine_frame_rate,
+            time_scale=settings.engine_time_scale,
+            max_sim_time=settings.engine_max_run_s,
+        ),
+        settings,
+    )
     for router in (
         health.router,
         auth_router,
@@ -39,6 +78,7 @@ def create_app() -> FastAPI:
         assignments_router,
         assessment_router,
         sessions_router,
+        sessions_ws_router,
         runs_router,
     ):
         app.include_router(router)
