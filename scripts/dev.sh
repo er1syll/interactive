@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Local dev launcher for TwinLab.
 #
-# Starts PostgreSQL (Docker, port 5433), applies migrations, then runs the
+# Starts PostgreSQL (Docker, port 5433), applies migrations, seeds demo data
+# (backend/seed_data; safe to re-run), then runs the
 # FastAPI backend (:8000) and the Vite frontend (:5173). Ctrl+C stops the apps;
 # the database container keeps running (stop it with: docker compose stop db).
 #
@@ -41,7 +42,9 @@ echo "→ Installing backend dependencies"
 
 echo "→ Applying database migrations"
 ( cd "$BACKEND" && uv run --quiet alembic upgrade head )
-# Seed data arrives in MVP Step 3 (seed/seed.py).
+
+echo "→ Seeding the twin catalog, Lab 1 and demo users"
+( cd "$BACKEND" && uv run --quiet python -m app.seed )
 
 if [ ! -d "$FRONTEND/node_modules" ]; then
   echo "→ Installing frontend dependencies"

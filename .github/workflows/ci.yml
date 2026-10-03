@@ -40,6 +40,7 @@ jobs:
           --health-timeout 5s
           --health-retries 30
     env:
+      DATABASE_URL: postgresql+asyncpg://twinlab:twinlab@localhost:5432/twinlab
       TEST_DATABASE_URL: postgresql+asyncpg://twinlab:twinlab@localhost:5432/twinlab_test
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +50,12 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest -q
+      - name: Migrations match the models
+        run: uv run alembic upgrade head && uv run alembic check
+      - name: Seed runs and is idempotent
+        run: uv run python -m app.seed && uv run python -m app.seed | grep "nothing to do"
+        env:
+          SEED_PASSWORD: ci-only-demo-password
 
   frontend:
     runs-on: ubuntu-latest

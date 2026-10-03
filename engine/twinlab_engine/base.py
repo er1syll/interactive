@@ -54,6 +54,9 @@ class TwinModel(ABC):
     key: ClassVar[str]
     version: ClassVar[str]
     name: ClassVar[str]
+    domain: ClassVar[str]
+    """Course area: physics, control, thermal, electrical."""
+    supports_hardware: ClassVar[bool] = False
     param_schema: ClassVar[dict[str, Any]]
     signals: ClassVar[tuple[SignalSpec, ...]]
     inputs: ClassVar[tuple[SignalSpec, ...]] = ()

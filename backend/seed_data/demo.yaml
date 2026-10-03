@@ -1,0 +1,22 @@
+# Demo people for local development. Loaded by `python -m app.seed` outside
+# production (or with --demo). All demo users share one password, SEED_PASSWORD,
+# which the seed generates into backend/.env.seed if it isn't set.
+users:
+  - {email: teacher@example.com, full_name: Асель Нурланова, role: teacher}
+  - {email: admin@example.com, full_name: Администратор TwinLab, role: admin}
+  - {email: student1@example.com, full_name: Айгерим Серикова, role: student}
+  - {email: student2@example.com, full_name: Данияр Касымов, role: student}
+  - {email: student3@example.com, full_name: Мадина Тлеубаева, role: student}
+
+groups:
+  - name: VT-22-1
+    year: 2022
+    students: [student1@example.com, student2@example.com, student3@example.com]
+
+assignments:
+  - lab: PHY101/pendulum-period
+    group: VT-22-1
+    assigned_by: teacher@example.com
+    due_in_days: 30
+    tutor_mode: hints
+    max_attempts: 3

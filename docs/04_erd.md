@@ -88,7 +88,7 @@ erDiagram
         string code UK "PHY101"
         string title
         text description
-        uuid owner_id FK
+        uuid owner_id FK "nullable"
         enum language "ru|kk|en"
         bool is_published
         timestamptz created_at
@@ -124,6 +124,7 @@ erDiagram
         uuid id PK
         uuid module_id FK
         uuid twin_model_id FK
+        string slug "pendulum-period"
         string title
         text objectives_md
         text instructions_md
@@ -146,6 +147,7 @@ erDiagram
         jsonb goal_spec "overshoot_pct lt 5"
         float tolerance_pct
         jsonb choices
+        int correct_choice
         jsonb rubric
         float points
         uuid skill_id FK
@@ -236,6 +238,7 @@ erDiagram
         enum status "active|submitted|graded|reviewed|abandoned"
         int attempt_no
         int active_seconds
+        jsonb draft_answers
         timestamptz started_at
         timestamptz ended_at
     }
@@ -428,8 +431,8 @@ erDiagram
 | `modules` | Ordered sections of a course | unique (`course_id`, `order_index`) |
 | `skills` | Knowledge components + BKT params (defaults 0.2 / 0.15 / 0.2 / 0.1) | unique (`course_id`, `code`) |
 | `skill_prerequisites` | Skill graph (DAG, cycle check in app) | PK (`skill_id`, `requires_skill_id`) |
-| `labs` | Lab template on a twin model | index (`module_id`), (`twin_model_id`) |
-| `lab_tasks` | Ordered tasks of a lab | unique (`lab_id`, `order_index`) |
+| `labs` | Lab template on a twin model | unique (`module_id`, `slug`); index (`module_id`), (`twin_model_id`) |
+| `lab_tasks` | Ordered tasks of a lab | unique (`lab_id`, `order_index`); checks: numeric → `answer_expr`, choice → `choices` + `correct_choice`, goal → `goal_spec` |
 | `assignments` | Lab given to a group with dates | index (`group_id`, `due_at`) |
 | `lab_variants` | Per-student parameters | unique (`assignment_id`, `student_id`) |
 
@@ -525,6 +528,11 @@ erDiagram
 | Chunks | ~10 documents × 100 pages → ~3–5k chunks × 1024 floats ≈ 20 MB |
 
 ## 6. Migrations
+
+**Implemented so far** (MVP Step 3): migration `0001` enables the extensions, `0002` creates the 16
+MVP tables (no `skills`, `devices`, `calibrations`, `anomalies`, `skill_mastery`, AI tables yet, and
+no `skill_id` / `device_id` columns until those tables exist). CI runs `alembic check` so the models
+and migrations can't drift apart.
 
 Alembic, one migration per feature. The first migration enables the extensions:
 ```sql

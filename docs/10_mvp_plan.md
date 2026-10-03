@@ -37,7 +37,7 @@ Everything else (AI, DC motor, thermal bench, MQTT, BKT, analytics) is built on 
 |----------|---------|-----|
 | Repo | **Monorepo** in `~/Desktop/dimploma` (rename to `twinlab` anytime). Docs already in `docs/` | One place for code + thesis docs |
 | Python | 3.12, `uv` for deps, ruff + mypy + pytest | Fast, standard |
-| Expression evaluation for answers | **SymPy** `sympify` with a symbol whitelist, then `lambdify` | Safe (no `eval`), also used for validation later |
+| Expression evaluation for answers | Own **AST-based evaluator** (`app/assessment/expressions.py`) with a name/function whitelist | Safe: never calls `eval`, which matters once AI drafts expressions. (SymPy's `sympify` uses `eval` internally.) |
 | Physics step / stream rate | dt = 1 ms, frames at 30 fps (batched 1 frame per message) | Smooth, cheap for the pendulum |
 | Telemetry storage | Timescale hypertable from the start (compression policy later) | Same image as the final design |
 | 3D | React Three Fiber + drei | Matches [07](07_frontend.md) |
@@ -99,10 +99,14 @@ MVP subset of [04_erd.md](04_erd.md), one Alembic migration (plus the extension/
 
 Skills, devices, AI and mastery tables come later. `lab_tasks.skill_id` stays nullable until then.
 
-`seed/seed.py` (idempotent, `--reset` refused in production, like kz_quiz):
+Seed command: `uv run python -m app.seed` in `backend/` (code in `app/seed/`, data in
+`backend/seed_data/`). Idempotent, `--reset` refused in production, like kz_quiz:
 1. Upserts `twin_models` from the engine registry (`param_schema`, signals and defaults come straight from the Python class, so there is one source of truth).
-2. Creates 1 teacher, 1 group with 3 students, from `seed/users.yaml` (passwords in a local `.env.seed`, not in git).
-3. Loads `seed/labs/pendulum_period.yaml` → course "Physics I", module "Oscillations", lab + tasks.
+2. Creates 1 teacher, 1 admin, 1 group with 3 students, from `seed_data/demo.yaml`. They share one
+   password, `SEED_PASSWORD`; if unset, it's generated into `backend/.env.seed` (gitignored).
+3. Loads `seed_data/labs/pendulum_period.yaml` → course "Physics I", module "Oscillations", lab + tasks.
+   Every `answer_expr` is evaluated at the base parameters and at each variant rule's extremes,
+   so a broken formula fails at seed time, not during grading.
 4. Creates one open assignment for the group (due in 30 days).
 
 Example lab file:

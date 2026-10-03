@@ -1,0 +1,64 @@
+# Lab 1: period of a pendulum (Physics I). Loaded by `python -m app.seed`.
+#
+# answer_expr may use the twin's parameters (L, m, b, g, theta0), the values from
+# Pendulum.answers_env (T0, T_exact, T_exact_at(θ), omega0, gamma, delta), pi, e
+# and math functions (sqrt, sin, ...). Every expression is checked at seed time
+# for the base parameters and for the extremes of the variant rules.
+course:
+  code: PHY101
+  title: Физика I. Механика
+  description: Механика и колебания. Лабораторные работы выполняются на цифровых двойниках.
+  language: ru
+  owner: teacher@example.com
+
+module:
+  title: Колебания
+  order: 1
+
+lab:
+  slug: pendulum-period
+  title: Лабораторная работа 1. Период математического маятника
+  twin: pendulum
+  mode: simulation
+  status: published
+  time_limit_min: 45
+  objectives_md: |
+    - Измерить период колебаний маятника и сравнить его с формулой $T_0 = 2\pi\sqrt{L/g}$.
+    - Выяснить, при каких амплитудах формула малых колебаний перестаёт работать.
+    - Проверить, зависит ли период от массы груза.
+  instructions_md: |
+    1. Запустите маятник с вашим начальным углом $\theta_0$. Длина нити $L$ задана
+       вашим вариантом и не меняется.
+    2. По графику $\theta(t)$ или по панели метрик определите период $T$.
+    3. Рассчитайте $T_0$ по формуле малых колебаний и сравните с измеренным значением.
+    4. Установите $\theta_0 = 90^\circ$, перезапустите маятник и снова измерьте период.
+    5. Измените массу груза и проверьте, меняется ли период.
+  # Each student gets their own L and starting angle; L and g can't be changed.
+  variant_rules:
+    L: {min: 0.5, max: 1.5, step: 0.1}
+    theta0: {choices: [5, 8, 10]}
+    locked: [L, g]
+  # No damping in this lab, so the period is easy to measure.
+  fixed_params:
+    b: 0.0
+  tasks:
+    - type: numeric
+      prompt_md: 'Измеренный период колебаний $T$ при вашем начальном угле, с'
+      answer_expr: 'T_exact'
+      tolerance_pct: 2
+      points: 3
+    - type: numeric
+      prompt_md: 'Период по формуле малых колебаний $T_0 = 2\pi\sqrt{L/g}$, с'
+      answer_expr: '2*pi*sqrt(L/g)'
+      tolerance_pct: 1
+      points: 2
+    - type: numeric
+      prompt_md: 'При $\theta_0 = 90^\circ$: на сколько процентов $T$ больше $T_0$?'
+      answer_expr: '100*(T_exact_at(90)/T0 - 1)'
+      tolerance_pct: 5
+      points: 3
+    - type: choice
+      prompt_md: 'Как изменится период, если массу груза увеличить в 2 раза?'
+      choices: [Увеличится, Уменьшится, Не изменится]
+      correct_choice: 2
+      points: 2

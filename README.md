@@ -77,7 +77,7 @@ Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 w
 |--------|------|
 | `docs/` | Design documents (this table above) |
 | `engine/` | `twinlab_engine` Python package: twin models, RK4 solver, offline simulation, tests |
-| `backend/` | FastAPI app (`app/`), Alembic migrations, tests |
+| `backend/` | FastAPI app (`app/`), Alembic migrations, seed data (`seed_data/`), tests |
 | `frontend/` | React + Vite + TypeScript + Tailwind SPA |
 | `notebooks/` | Model validation notebooks; `figures/` holds PNGs for the thesis |
 | `scripts/` | `dev.sh` local launcher |
@@ -85,8 +85,8 @@ Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 w
 
 ## Run locally
 
-Current state: **MVP Step 2 done**: project skeleton with database, API health check and
-frontend shell. See the [MVP plan](docs/10_mvp_plan.md) for what comes next.
+Current state: **MVP Step 3 done**: database schema (16 tables) and seed data with Lab 1
+(pendulum period) and demo users. See the [MVP plan](docs/10_mvp_plan.md) for what comes next.
 
 Needs [Docker](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/) and Node.js 24 (npm).
 
@@ -103,6 +103,29 @@ The database uses port **5433** so it doesn't clash with a locally installed Pos
 ```bash
 docker compose --profile app up --build
 ```
+For Docker mode, put `SEED_PASSWORD=<something 8+ chars>` in a root `.env` file first, so you know
+the demo password.
+
+**Demo data.** `dev.sh` runs the seed on every start; it is idempotent, so a second run changes
+nothing. It loads the pendulum twin, Lab 1 from `backend/seed_data/labs/`, and the demo people from
+`backend/seed_data/demo.yaml`:
+
+| Email | Role |
+|-------|------|
+| `teacher@example.com` | teacher |
+| `admin@example.com` | admin |
+| `student1@example.com` … `student3@example.com` | students in group VT-22-1, Lab 1 assigned |
+
+All demo users share one password: `SEED_PASSWORD`. If you don't set it, the first seed generates
+one and saves it in `backend/.env.seed` (gitignored, readable only by you).
+
+```bash
+cd backend && uv run python -m app.seed --help
+```
+```bash
+cd backend && uv run python -m app.seed --reset
+```
+`--reset` wipes all data and seeds again (refused in production).
 
 **Tests and checks** (the backend tests need the database running):
 ```bash

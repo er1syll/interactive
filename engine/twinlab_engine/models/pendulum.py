@@ -52,6 +52,7 @@ class Pendulum(TwinModel):
     key = "pendulum"
     version = "1.0"
     name = "Damped pendulum"
+    domain = "physics"
     dt = 0.001
 
     param_schema: ClassVar[dict[str, Any]] = {
