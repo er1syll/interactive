@@ -71,9 +71,32 @@ grading for teachers, and learning analytics that pick each student's next step.
 
 Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 when building.
 
+## Repository layout
+
+| Folder | What |
+|--------|------|
+| `docs/` | Design documents (this table above) |
+| `engine/` | `twinlab_engine` Python package: twin models, RK4 solver, offline simulation, tests |
+| `notebooks/` | Model validation notebooks; `figures/` holds PNGs for the thesis |
+
 ## Run locally
 
-_Placeholder. Filled in as the [MVP plan](docs/10_mvp_plan.md) steps land._
+Current state: **MVP Step 1 done** (pendulum model, standalone). Backend and frontend
+arrive in Step 2 of the [MVP plan](docs/10_mvp_plan.md). Needs [uv](https://docs.astral.sh/uv/).
+
+Engine tests, lint and type check:
+```bash
+cd engine && uv sync && uv run pytest
+```
+```bash
+cd engine && uv run ruff check . && uv run mypy
+```
+
+Validation notebook (θ(t), phase portrait, period vs amplitude, energy, damping):
+```bash
+cd engine && uv sync --group notebook && uv run jupyter lab ../notebooks
+```
+Set `LANG = "en"` in the first code cell for English figure labels (default is Russian for the thesis).
 
 ## Tech stack (summary)
 
