@@ -85,8 +85,9 @@ Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 w
 
 ## Run locally
 
-Current state: **MVP Step 3 done**: database schema (16 tables) and seed data with Lab 1
-(pendulum period) and demo users. See the [MVP plan](docs/10_mvp_plan.md) for what comes next.
+Current state: **MVP Step 4 done**: login and the core API (assignments, lab sessions with a
+per-student variant, answer drafts, telemetry, teacher overview) on top of the schema and seed data.
+Browse it at http://localhost:8000/api/docs. See the [MVP plan](docs/10_mvp_plan.md) for what comes next.
 
 Needs [Docker](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/) and Node.js 24 (npm).
 

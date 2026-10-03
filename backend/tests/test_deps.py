@@ -1,27 +1,37 @@
-import uuid
-
 import httpx
 import pytest
+from conftest import ADMIN, STUDENT1, TEACHER
 from fastapi import Depends, FastAPI
+from sqlalchemy import select, update
 
-from app.core.deps import CurrentUser, current_user, require_role
+from app.core.db import SessionLocal
+from app.core.deps import CurrentUser, require_role
 from app.core.security import Role, create_access_token
+from app.models import User
+
+pytestmark = pytest.mark.usefixtures("clean")
 
 
 def make_app() -> FastAPI:
     app = FastAPI()
 
     @app.get("/me")
-    async def me(user: CurrentUser = Depends(current_user)) -> dict[str, str]:
-        return {"role": user.role.value}
+    async def me(user: CurrentUser) -> dict[str, str]:
+        return {"email": user.email}
 
     @app.get("/teachers-only")
     async def teachers_only(
-        user: CurrentUser = Depends(require_role(Role.TEACHER, Role.ADMIN)),
+        user: User = Depends(require_role(Role.TEACHER, Role.ADMIN)),
     ) -> dict[str, str]:
         return {"ok": "yes"}
 
     return app
+
+
+async def token_for(email: str) -> str:
+    async with SessionLocal() as session:
+        user = await session.scalar(select(User).where(User.email == email))
+    return create_access_token(user.id, user.role)
 
 
 async def get(path: str, token: str | None = None) -> httpx.Response:
@@ -41,16 +51,27 @@ async def test_bad_token_is_401():
     assert (await get("/me", "garbage")).status_code == 401
 
 
-async def test_valid_token_gives_current_user():
-    token = create_access_token(uuid.uuid4(), Role.STUDENT)
-    response = await get("/me", token)
+async def test_valid_token_loads_the_user_from_the_database():
+    response = await get("/me", await token_for(STUDENT1))
     assert response.status_code == 200
-    assert response.json() == {"role": "student"}
+    assert response.json() == {"email": STUDENT1}
 
 
-@pytest.mark.parametrize(
-    ("role", "expected"), [(Role.STUDENT, 403), (Role.TEACHER, 200), (Role.ADMIN, 200)]
-)
-async def test_require_role(role, expected):
-    token = create_access_token(uuid.uuid4(), role)
-    assert (await get("/teachers-only", token)).status_code == expected
+async def test_token_of_a_disabled_user_is_401():
+    token = await token_for(STUDENT1)
+    async with SessionLocal() as session:
+        await session.execute(update(User).where(User.email == STUDENT1).values(is_active=False))
+        await session.commit()
+    assert (await get("/me", token)).status_code == 401
+
+
+@pytest.mark.parametrize(("email", "expected"), [(STUDENT1, 403), (TEACHER, 200), (ADMIN, 200)])
+async def test_require_role(email, expected):
+    assert (await get("/teachers-only", await token_for(email))).status_code == expected
+
+
+async def test_role_comes_from_the_database_not_the_token():
+    async with SessionLocal() as session:
+        student = await session.scalar(select(User).where(User.email == STUDENT1))
+    forged_role = create_access_token(student.id, Role.TEACHER)  # signed, but claims teacher
+    assert (await get("/teachers-only", forged_role)).status_code == 403

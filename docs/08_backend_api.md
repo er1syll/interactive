@@ -17,14 +17,14 @@ Plus **SSE** for tutor responses and internal **Redis** channels between process
 | Pagination | `?limit=50&cursor=<opaque>` → `{items, next_cursor}` |
 | Errors | `{"error": {"code": "param_out_of_range", "message": "...", "details": {...}}}` with proper HTTP status |
 | Roles | Shown per endpoint: **S** student, **T** teacher, **A** admin. Ownership is always checked as well |
-| Rate limits | Auth 10/min/IP. Tutor 30/h/student. AI authoring 20/h/teacher. General 300/min/user |
+| Rate limits | Failed logins: 10/min per email + IP (a classroom behind one NAT isn't blocked). Tutor 30/h/student. AI authoring 20/h/teacher. General 300/min/user |
 
 ## 2. REST endpoints
 
 ### Auth & users
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
-| POST | `/api/auth/login` | — | Email + password → access token (+ refresh cookie) |
+| POST | `/api/auth/login` | — | Email + password → access token + user (refresh token in an httpOnly, SameSite=Strict cookie, path `/api/auth`) |
 | POST | `/api/auth/refresh` | — | New access token from refresh cookie |
 | POST | `/api/auth/logout` | any | Revoke refresh token |
 | GET | `/api/me` | any | Current user, role, locale, groups |
@@ -67,13 +67,13 @@ Plus **SSE** for tutor responses and internal **Redis** channels between process
 | POST | `/api/labs/{id}/publish` | T | draft → published |
 | POST | `/api/labs/{id}/preview-session` | T | Start a sandbox session as a student |
 | POST | `/api/assignments` | T | `{lab_id, group_id, opens_at, due_at, tutor_mode, max_attempts}` |
-| GET | `/api/assignments?mine=1` | S | My assignments with status and deadline |
+| GET | `/api/assignments` | any | Role-scoped list: student → their groups' assignments with `my_progress`; teacher → ones they assigned or in their courses; admin → all |
 | GET | `/api/assignments/{id}` | S, T | Detail (+ my attempts for S) |
 
 ### Sessions & runs
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
-| POST | `/api/assignments/{id}/sessions` | S | Start or resume a session `{mode}` → session + variant params + twin schema |
+| POST | `/api/assignments/{id}/sessions` | S | Start (201) or resume the active (200) session `{mode}` → session + variant params + twin schema. First attempt creates the student's variant |
 | GET | `/api/sessions/{id}` | S (own), T | Session state, runs, draft answers |
 | PUT | `/api/sessions/{id}/draft` | S | Save answer drafts |
 | GET | `/api/sessions/{id}/runs` | S, T | Runs with metrics |

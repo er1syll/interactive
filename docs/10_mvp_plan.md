@@ -158,7 +158,7 @@ Subset of [08_backend_api.md](08_backend_api.md):
 | Endpoint | Notes |
 |----------|-------|
 | `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/me` | JWT in memory on the client, refresh in httpOnly cookie |
-| `GET /api/assignments?mine=1` | Student: open assignments + my status |
+| `GET /api/assignments` | Role-scoped: students get their groups' assignments + progress |
 | `GET /api/assignments/{id}` | Lab objectives, tasks (prompts only), my attempts |
 | `POST /api/assignments/{id}/sessions` | Creates/resumes session. Creates the **variant** on first call: deterministic `seed = hash(assignment_id, student_id)` |
 | `GET /api/sessions/{id}` | Session, variant params, twin schema, runs, draft answers |

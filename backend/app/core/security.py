@@ -1,4 +1,4 @@
-"""Password hashing (argon2) and JWT access tokens."""
+"""Password hashing (argon2), JWT access tokens and refresh tokens."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from functools import cache
 
 import jwt
 from argon2 import PasswordHasher
@@ -45,6 +46,16 @@ def verify_password(password_hash: str, password: str) -> bool:
         return False
 
 
+@cache
+def _dummy_hash() -> str:
+    return _hasher.hash("timing-equalizer")
+
+
+def verify_password_dummy(password: str) -> None:
+    """Spend the same time as a real check, so unknown emails can't be told apart by timing."""
+    verify_password(_dummy_hash(), password)
+
+
 def create_access_token(
     user_id: uuid.UUID, role: Role, *, settings: Settings | None = None, now: datetime | None = None
 ) -> str:
@@ -72,5 +83,37 @@ def decode_access_token(token: str, *, settings: Settings | None = None) -> Toke
         if payload["type"] != "access":
             raise TokenError("not an access token")
         return TokenClaims(user_id=uuid.UUID(payload["sub"]), role=Role(payload["role"]))
+    except (jwt.PyJWTError, ValueError) as exc:
+        raise TokenError(str(exc)) from exc
+
+
+def create_refresh_token(
+    user_id: uuid.UUID, *, settings: Settings | None = None, now: datetime | None = None
+) -> str:
+    settings = settings or get_settings()
+    issued = now or datetime.now(UTC)
+    payload = {
+        "sub": str(user_id),
+        "type": "refresh",
+        "jti": uuid.uuid4().hex,
+        "iat": issued,
+        "exp": issued + timedelta(days=settings.jwt_refresh_days),
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm=JWT_ALGORITHM)
+
+
+def decode_refresh_token(token: str, *, settings: Settings | None = None) -> uuid.UUID:
+    """User id from a valid refresh token."""
+    settings = settings or get_settings()
+    try:
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret,
+            algorithms=[JWT_ALGORITHM],
+            options={"require": ["sub", "exp", "type"]},
+        )
+        if payload["type"] != "refresh":
+            raise TokenError("not a refresh token")
+        return uuid.UUID(payload["sub"])
     except (jwt.PyJWTError, ValueError) as exc:
         raise TokenError(str(exc)) from exc

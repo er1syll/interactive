@@ -21,16 +21,372 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login_api_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh */
+        post: operations["refresh_api_auth_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_api_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_api_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Assignments
+         * @description Assignments visible to the caller, nearest deadline first.
+         *
+         *     Students: their groups' assignments, with their progress. Teachers: ones they
+         *     assigned or in courses they own. Admins: all.
+         */
+        get: operations["list_assignments_api_assignments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{assignment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Assignment */
+        get: operations["get_assignment_api_assignments__assignment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{assignment_id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Session
+         * @description Resume the student's active session, or start a new attempt.
+         *
+         *     The first attempt also creates the student's variant (their own parameter values).
+         */
+        post: operations["start_session_api_assignments__assignment_id__sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{assignment_id}/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Assignment Submissions
+         * @description One row per student in the group, including those who haven't started.
+         */
+        get: operations["assignment_submissions_api_assignments__assignment_id__submissions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Session
+         * @description Everything the workspace needs: variant params, twin schema, tasks, runs, drafts.
+         */
+        get: operations["get_session_api_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{session_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Draft
+         * @description Replace the answer drafts of an active session (the student's own only).
+         */
+        put: operations["save_draft_api_sessions__session_id__draft_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/telemetry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telemetry
+         * @description Series per signal, thinned to at most ``max_points`` by keeping every n-th sample.
+         */
+        get: operations["telemetry_api_runs__run_id__telemetry_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{run_id}/telemetry.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telemetry Csv
+         * @description Every sample: a ``t_s`` column, then one column per signal (``_device`` for bench data).
+         */
+        get: operations["telemetry_csv_api_runs__run_id__telemetry_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AssignmentDetail */
+        AssignmentDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            lab: components["schemas"]["LabDetail"];
+            course: components["schemas"]["CourseBrief"];
+            group: components["schemas"]["GroupOut"];
+            /**
+             * Opens At
+             * Format: date-time
+             */
+            opens_at: string;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            tutor_mode: components["schemas"]["TutorMode"];
+            /** Max Attempts */
+            max_attempts: number;
+            /** Max Score */
+            max_score: number;
+            /** Is Open */
+            is_open: boolean;
+            /** Is Overdue */
+            is_overdue: boolean;
+            /** My Progress */
+            my_progress?: ("not_started" | "in_progress" | "submitted" | "graded" | "abandoned") | null;
+            /** Attempts Used */
+            attempts_used?: number | null;
+            /**
+             * My Sessions
+             * @default []
+             */
+            my_sessions: components["schemas"]["SessionBrief"][];
+        };
+        /** AssignmentSubmissionsOut */
+        AssignmentSubmissionsOut: {
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /** Max Score */
+            max_score: number;
+            /** Rows */
+            rows: components["schemas"]["StudentRow"][];
+        };
+        /** AssignmentSummary */
+        AssignmentSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            lab: components["schemas"]["LabBrief"];
+            course: components["schemas"]["CourseBrief"];
+            group: components["schemas"]["GroupOut"];
+            /**
+             * Opens At
+             * Format: date-time
+             */
+            opens_at: string;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            tutor_mode: components["schemas"]["TutorMode"];
+            /** Max Attempts */
+            max_attempts: number;
+            /** Max Score */
+            max_score: number;
+            /** Is Open */
+            is_open: boolean;
+            /** Is Overdue */
+            is_overdue: boolean;
+            /** My Progress */
+            my_progress?: ("not_started" | "in_progress" | "submitted" | "graded" | "abandoned") | null;
+            /** Attempts Used */
+            attempts_used?: number | null;
+        };
+        /** CourseBrief */
+        CourseBrief: {
+            /** Code */
+            code: string;
+            /** Title */
+            title: string;
+        };
+        /** DraftIn */
+        DraftIn: {
+            /** Answers */
+            answers: {
+                [key: string]: number | string | null;
+            };
+        };
+        /** DraftOut */
+        DraftOut: {
+            /** Draft Answers */
+            draft_answers: {
+                [key: string]: number | string | null;
+            };
+            /**
+             * Saved At
+             * Format: date-time
+             */
+            saved_at: string;
+        };
         /** ExtensionsOut */
         ExtensionsOut: {
             /** Timescaledb */
             timescaledb: string | null;
             /** Vector */
             vector: string | null;
+        };
+        /** GroupOut */
+        GroupOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
         };
         /** HealthOut */
         HealthOut: {
@@ -49,6 +405,347 @@ export interface components {
             extensions: components["schemas"]["ExtensionsOut"];
             /** Twin Models */
             twin_models: string[];
+        };
+        /** LabBrief */
+        LabBrief: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Twin Key */
+            twin_key: string;
+            mode: components["schemas"]["LabMode"];
+        };
+        /** LabDetail */
+        LabDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Twin Key */
+            twin_key: string;
+            mode: components["schemas"]["LabMode"];
+            /** Objectives Md */
+            objectives_md: string;
+            /** Instructions Md */
+            instructions_md: string;
+            /** Time Limit Min */
+            time_limit_min: number | null;
+            /** Tasks */
+            tasks: components["schemas"]["TaskPublic"][];
+        };
+        /**
+         * LabMode
+         * @enum {string}
+         */
+        LabMode: "simulation" | "hardware" | "any";
+        /**
+         * Locale
+         * @enum {string}
+         */
+        Locale: "ru" | "kk" | "en";
+        /** LoginIn */
+        LoginIn: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
+        /** MeOut */
+        MeOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Full Name */
+            full_name: string;
+            role: components["schemas"]["Role"];
+            locale: components["schemas"]["Locale"];
+            /** Groups */
+            groups: components["schemas"]["GroupOut"][];
+        };
+        /**
+         * Role
+         * @enum {string}
+         */
+        Role: "student" | "teacher" | "admin";
+        /** RunBrief */
+        RunBrief: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            status: components["schemas"]["RunStatus"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Metrics */
+            metrics: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /**
+         * RunStatus
+         * @enum {string}
+         */
+        RunStatus: "running" | "paused" | "stopped" | "failed";
+        /** SessionBrief */
+        SessionBrief: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Attempt No */
+            attempt_no: number;
+            status: components["schemas"]["SessionStatus"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ended At */
+            ended_at: string | null;
+        };
+        /**
+         * SessionMode
+         * @enum {string}
+         */
+        SessionMode: "simulation" | "hardware";
+        /** SessionOut */
+        SessionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            student: components["schemas"]["UserBrief"];
+            /** Attempt No */
+            attempt_no: number;
+            status: components["schemas"]["SessionStatus"];
+            mode: components["schemas"]["SessionMode"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            tutor_mode: components["schemas"]["TutorMode"];
+            /** Draft Answers */
+            draft_answers: {
+                [key: string]: number | string | null;
+            };
+            variant: components["schemas"]["VariantOut"];
+            twin: components["schemas"]["TwinOut"];
+            lab: components["schemas"]["LabDetail"];
+            /** Runs */
+            runs: components["schemas"]["RunBrief"][];
+        };
+        /**
+         * SessionStatus
+         * @enum {string}
+         */
+        SessionStatus: "active" | "submitted" | "graded" | "reviewed" | "abandoned";
+        /** SignalSeries */
+        SignalSeries: {
+            /** T */
+            t: number[];
+            /** V */
+            v: number[];
+        };
+        /** StartSessionIn */
+        StartSessionIn: {
+            /** @default simulation */
+            mode: components["schemas"]["SessionMode"];
+        };
+        /** StudentRow */
+        StudentRow: {
+            student: components["schemas"]["UserBrief"];
+            /**
+             * Progress
+             * @enum {string}
+             */
+            progress: "not_started" | "in_progress" | "submitted" | "graded" | "abandoned";
+            /** Attempts Used */
+            attempts_used: number;
+            /** Last Started At */
+            last_started_at: string | null;
+            submission: components["schemas"]["SubmissionBrief"] | null;
+        };
+        /** SubmissionBrief */
+        SubmissionBrief: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Auto Score */
+            auto_score: number | null;
+            /** Final Score */
+            final_score: number | null;
+            /** Is Late */
+            is_late: boolean;
+            status: components["schemas"]["SubmissionStatus"];
+        };
+        /**
+         * SubmissionStatus
+         * @enum {string}
+         */
+        SubmissionStatus: "auto_graded" | "ai_graded" | "reviewed" | "returned";
+        /**
+         * TaskPublic
+         * @description A task as students see it: no answer expression, no correct choice.
+         */
+        TaskPublic: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Order Index */
+            order_index: number;
+            type: components["schemas"]["TaskType"];
+            /** Prompt Md */
+            prompt_md: string;
+            /** Choices */
+            choices: string[] | null;
+            /** Points */
+            points: number;
+        };
+        /**
+         * TaskType
+         * @enum {string}
+         */
+        TaskType: "numeric" | "choice" | "text" | "observation" | "goal";
+        /** TelemetryOut */
+        TelemetryOut: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            source: components["schemas"]["TelemetrySource"];
+            /** Signals */
+            signals: {
+                [key: string]: components["schemas"]["SignalSeries"];
+            };
+            /** Downsampled */
+            downsampled: boolean;
+        };
+        /**
+         * TelemetrySource
+         * @enum {string}
+         */
+        TelemetrySource: "sim" | "device";
+        /** TokenOut */
+        TokenOut: {
+            /** Access Token */
+            access_token: string;
+            /**
+             * Token Type
+             * @default bearer
+             * @constant
+             */
+            token_type: "bearer";
+            /** Expires In */
+            expires_in: number;
+            user: components["schemas"]["MeOut"];
+        };
+        /**
+         * TutorMode
+         * @enum {string}
+         */
+        TutorMode: "off" | "hints" | "full";
+        /** TwinOut */
+        TwinOut: {
+            /** Key */
+            key: string;
+            /** Version */
+            version: string;
+            /** Name */
+            name: string;
+            /** Domain */
+            domain: string;
+            /** Param Schema */
+            param_schema: {
+                [key: string]: unknown;
+            };
+            /** Signal Schema */
+            signal_schema: {
+                [key: string]: string;
+            }[];
+            /** Input Schema */
+            input_schema: {
+                [key: string]: string;
+            }[];
+        };
+        /** UserBrief */
+        UserBrief: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Full Name */
+            full_name: string;
+            /** Email */
+            email: string;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
+        /** VariantOut */
+        VariantOut: {
+            /** Params */
+            params: {
+                [key: string]: number;
+            };
+            /** Locked */
+            locked: string[];
         };
     };
     responses: never;
@@ -84,6 +781,393 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthOut"];
+                };
+            };
+        };
+    };
+    login_api_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenOut"];
+                };
+            };
+            /** @description Wrong email or password */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many failed attempts */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    refresh_api_auth_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                twinlab_refresh?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenOut"];
+                };
+            };
+            /** @description No valid session */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    logout_api_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me_api_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+        };
+    };
+    list_assignments_api_assignments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentSummary"][];
+                };
+            };
+        };
+    };
+    get_assignment_api_assignments__assignment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_session_api_assignments__assignment_id__sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StartSessionIn"] | null;
+            };
+        };
+        responses: {
+            /** @description An active session already existed and was resumed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Not open yet, no attempts left, or mode not available */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assignment_submissions_api_assignments__assignment_id__submissions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssignmentSubmissionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_session_api_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_draft_api_sessions__session_id__draft_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    telemetry_api_runs__run_id__telemetry_get: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated, e.g. theta,omega */
+                signals?: string | null;
+                source?: components["schemas"]["TelemetrySource"];
+                max_points?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelemetryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    telemetry_csv_api_runs__run_id__telemetry_csv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All samples, one row per time */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -43,8 +43,9 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "N", "RUF", "ASYNC"]
-# FastAPI dependencies are declared as defaults: Depends(...) on purpose.
-ignore = ["B008"]
+# B008: FastAPI dependencies are declared as defaults (Depends(...)) on purpose.
+# RUF001-003: Russian/Kazakh text (Cyrillic) is expected in this project.
+ignore = ["B008", "RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.isort]
 # backend/alembic/ holds migrations; the import is the third-party package.

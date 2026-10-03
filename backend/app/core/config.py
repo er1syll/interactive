@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://twinlab:twinlab@localhost:5433/twinlab"
     jwt_secret: str = DEV_JWT_SECRET
     jwt_access_minutes: int = 60
+    jwt_refresh_days: int = 7
+    login_failures_per_minute: int = 10
+    """Failed logins allowed per email + IP address per minute."""
     seed_password: str | None = None
     """Shared password of demo users created by ``python -m app.seed``."""
 

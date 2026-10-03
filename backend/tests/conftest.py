@@ -53,3 +53,79 @@ async def client() -> AsyncIterator[httpx.AsyncClient]:
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         yield c
+
+
+# --- demo data and helpers for API tests ------------------------------------------
+
+DEMO_PASSWORD = "test-demo-password"
+STUDENT1, STUDENT2, TEACHER, ADMIN = (
+    "student1@example.com",
+    "student2@example.com",
+    "teacher@example.com",
+    "admin@example.com",
+)
+
+
+async def _seed_demo() -> None:
+    from app.core.db import SessionLocal
+    from app.seed import DATA_DIR, run_seed
+
+    async with SessionLocal() as session:
+        await run_seed(
+            session,
+            data_dir=DATA_DIR,
+            app_env="test",
+            demo=True,
+            password=DEMO_PASSWORD,
+            reset=True,
+        )
+        await session.commit()
+
+
+@pytest.fixture(scope="module")
+def demo_db(migrated_database: None) -> None:
+    """Fresh seed (Lab 1, demo users, assignment) once per test module."""
+    asyncio.run(_seed_demo())
+
+
+@pytest.fixture
+async def clean(demo_db: None) -> AsyncIterator[None]:
+    """Before each test: no sessions/runs, assignment open with 3 attempts, demo users only."""
+    from sqlalchemy import text
+
+    from app.auth.router import login_limiter
+    from app.core.db import SessionLocal
+
+    async with SessionLocal() as session:
+        await session.execute(
+            text(
+                "TRUNCATE submission_answers, submissions, control_events, telemetry, "
+                "twin_runs, lab_sessions, lab_variants"
+            )
+        )
+        await session.execute(
+            text(
+                "UPDATE assignments SET opens_at = now() - interval '1 day', "
+                "due_at = now() + interval '30 days', max_attempts = 3"
+            )
+        )
+        await session.execute(text("DELETE FROM users WHERE email NOT LIKE '%@example.com'"))
+        await session.execute(text("UPDATE users SET is_active = true"))
+        await session.commit()
+    login_limiter.reset()
+    yield
+
+
+async def login(
+    client: httpx.AsyncClient, email: str, password: str = DEMO_PASSWORD
+) -> dict[str, str]:
+    """Authorization header for a user (logs in through the API)."""
+    response = await client.post("/api/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+async def demo_assignment_id(client: httpx.AsyncClient, headers: dict[str, str]) -> str:
+    response = await client.get("/api/assignments", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()[0]["id"]
