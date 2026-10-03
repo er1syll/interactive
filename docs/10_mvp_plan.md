@@ -1,0 +1,260 @@
+# 10 — MVP Implementation Plan
+
+Concrete, step-by-step plan to reach **M3 (MVP)** from [01_pm.md](01_pm.md):
+
+> A student can log in, open the pendulum lab, run it, submit answers, and see an auto score.
+
+This is one thin vertical slice through every layer: DB → engine → WebSocket → 3D/charts → grading.
+Everything else (AI, DC motor, thermal bench, MQTT, BKT, analytics) is built on top of it later.
+
+## 1. MVP scope
+
+| In the MVP | Not in the MVP (later phase) |
+|------------|------------------------------|
+| Email/password login, roles `student` / `teacher` (admin = seed script) | User management UI, CSV import (P2 end) |
+| One seeded course → module → **Lab 1: Pendulum period** | Course/lab editor UI, AI lab drafts (P3) |
+| Assignment to a seeded group, per-student **variants** | Assignment UI for teachers (P2 end) |
+| **Pendulum twin**: server engine, WebSocket stream, 3D scene, live chart, controls from `param_schema` | DC motor (P3), thermal + hardware (P4) |
+| Run start / pause / reset / stop, live param change, run metrics | Speed ×N, fault injection, run compare overlay |
+| Telemetry + control events stored, CSV export | Replay player (P2 end) |
+| Tasks: `numeric` + `choice`, submit, **instant auto-check** against the variant | `text` / `observation` / `goal` tasks, AI grading (P3) |
+| Student results page; teacher sees a submissions table | Review/override UI, analytics (P3–P4) |
+| UI in RU + EN (i18n keys from day one) | KZ translation (before pilot) |
+| `docker compose up` + seed = working demo | VPS deploy (optional at the end of MVP) |
+
+## 2. MVP shortcuts (deliberate, reversible)
+
+| Full design ([03](03_architecture.md)) | MVP | Why it's safe to change later |
+|----------------------------------------|-----|-------------------------------|
+| Separate `twin-engine` process + Redis | Engine runs **inside the API process** as asyncio tasks (single uvicorn worker) | API code talks to an `EngineClient` interface. In P3/P4 it's swapped for a Redis-backed client without touching routes or frontend |
+| Lab editor UI | Labs are **YAML files** loaded by the seed script | Same tables. The editor later writes the same rows |
+| 28 tables | **16 tables** (see Step 3) | Other tables arrive with their features via new Alembic migrations |
+| Refresh-token rotation, rate limits | Access JWT (60 min) + refresh cookie, no rotation yet | Added in P2 hardening |
+
+## 3. Decisions (defaults chosen)
+
+| Question | Default | Why |
+|----------|---------|-----|
+| Repo | **Monorepo** in `~/Desktop/dimploma` (rename to `twinlab` anytime). Docs already in `docs/` | One place for code + thesis docs |
+| Python | 3.12, `uv` for deps, ruff + mypy + pytest | Fast, standard |
+| Expression evaluation for answers | **SymPy** `sympify` with a symbol whitelist, then `lambdify` | Safe (no `eval`), also used for validation later |
+| Physics step / stream rate | dt = 1 ms, frames at 30 fps (batched 1 frame per message) | Smooth, cheap for the pendulum |
+| Telemetry storage | Timescale hypertable from the start (compression policy later) | Same image as the final design |
+| 3D | React Three Fiber + drei | Matches [07](07_frontend.md) |
+| Chart | uPlot | Matches [07](07_frontend.md) |
+| API types on frontend | `openapi-typescript` from FastAPI `/openapi.json` | No hand-written types |
+
+## 4. Steps
+
+Estimates are working days for one person. Total ≈ **35–40 days** (~7–8 weeks), which fits the
+roadmap window Nov 16 → Jan 10. Steps 1 and 2 don't depend on each other and can start right away.
+
+### Step 0 — Prep (½ day)
+- `git init` in `dimploma/`, create a private GitHub repo, push the docs.
+- Add `.gitignore`, `README` "Run locally" section placeholder, GitHub Project board with Steps 1–9 as issues.
+- **Owner-only (not code):** get the topic approved by the supervisor. Ask the physics department for their real pendulum lab manual, so Lab 1 matches what students actually do.
+
+### Step 1 — Pendulum model, standalone (3–4 days)
+_Goal: correct physics before any web code. Produces thesis figures for 2.5 / 4.3._
+- `engine/twinlab_engine/base.py`: `TwinModel` ABC, `SignalSpec`, `Params` (see [03 §5.1](03_architecture.md)).
+- `engine/twinlab_engine/solver.py`: fixed-step RK4 on NumPy arrays.
+- `engine/twinlab_engine/models/pendulum.py`: `param_schema`, `derivatives`, `outputs` (θ, ω, Ek, Ep, E), `metrics` (period from zero crossings, decay ratio, energy loss), `answers_env` (`T0`, `T_exact`).
+- `engine/tests/test_pendulum.py`:
+  - small angle (5°): measured period within 0.1 % of `2π√(L/g)`
+  - large angle (90°, 150°): within 0.1 % of the elliptic-integral period (`scipy.special.ellipk`)
+  - b = 0: energy drift < 0.01 % over 60 s. b > 0: energy decreases monotonically
+- `notebooks/01_pendulum_validation.ipynb`: the same checks as plots (θ(t), phase portrait, T vs θ₀ curve, energy).
+
+**Done when:** `pytest engine/` is green and the notebook plots look right.
+
+### Step 2 — Scaffold, Docker, CI (2 days)
+```
+dimploma/
+├── backend/        FastAPI app (app/), alembic/, tests/, pyproject.toml
+├── engine/         twinlab_engine package (installed into backend as a path dependency)
+├── frontend/       Vite + React + TS + Tailwind
+├── seed/           labs/*.yaml, users.yaml
+├── notebooks/
+├── docs/
+└── docker-compose.yml   postgres (timescale/timescaledb-ha:pg16) · backend · frontend (dev)
+```
+- `backend/app/core/`: `config.py` (pydantic-settings, `.env`), `db.py` (SQLAlchemy 2 async + asyncpg), `security.py` (bcrypt/argon2, JWT), `deps.py` (`current_user`, `require_role`).
+- `GET /api/health` returns DB status.
+- Frontend: Vite + Tailwind + React Router + TanStack Query + i18next (ru, en) + oxlint (same as kz_quiz).
+- CI (GitHub Actions): ruff, mypy, pytest (with a Postgres service), `tsc --noEmit`, oxlint, `vite build`.
+- `scripts/dev.sh` (like kz_quiz): starts DB, applies migrations, seeds, runs backend + frontend.
+
+**Done when:** `./scripts/dev.sh` serves the frontend at :5173 and it shows "API ok" from `/api/health`. CI is green.
+
+### Step 3 — Database + seed (2–3 days)
+MVP subset of [04_erd.md](04_erd.md), one Alembic migration (plus the extension/hypertable SQL):
+
+| Group | Tables |
+|-------|--------|
+| Identity | `users`, `groups`, `group_members` |
+| Content | `courses`, `modules`, `twin_models`, `labs`, `lab_tasks` |
+| Assignment | `assignments`, `lab_variants`, `lab_sessions` |
+| Runs | `twin_runs`, `telemetry` (hypertable), `control_events` |
+| Assessment | `submissions`, `submission_answers` |
+
+Skills, devices, AI and mastery tables come later. `lab_tasks.skill_id` stays nullable until then.
+
+`seed/seed.py` (idempotent, `--reset` refused in production, like kz_quiz):
+1. Upserts `twin_models` from the engine registry (`param_schema`, signals and defaults come straight from the Python class, so there is one source of truth).
+2. Creates 1 teacher, 1 group with 3 students, from `seed/users.yaml` (passwords in a local `.env.seed`, not in git).
+3. Loads `seed/labs/pendulum_period.yaml` → course "Physics I", module "Oscillations", lab + tasks.
+4. Creates one open assignment for the group (due in 30 days).
+
+Example lab file:
+```yaml
+course: {code: PHY101, title: "Physics I"}
+module: "Oscillations"
+lab:
+  title: "Lab 1. Period of a pendulum"
+  twin: pendulum
+  objectives_md: |
+    - Measure the period of a pendulum and compare it with T₀ = 2π√(L/g)
+    - See where the small-angle formula stops working
+  instructions_md: |
+    1. Run the pendulum with your initial angle and measure the period.
+    2. ...
+  variant_rules:
+    L:      {min: 0.5, max: 1.5, step: 0.1}
+    theta0: {choices: [5, 8, 10]}
+    locked: [L, g]
+  tasks:
+    - type: numeric
+      prompt_md: "Measured period T for your L and θ₀, seconds"
+      answer_expr: "T_exact"
+      tolerance_pct: 2
+      points: 3
+    - type: numeric
+      prompt_md: "Theoretical period T₀ = 2π√(L/g), seconds"
+      answer_expr: "2*pi*sqrt(L/g)"
+      tolerance_pct: 1
+      points: 2
+    - type: numeric
+      prompt_md: "Set θ₀ = 90°. By what percent is T larger than T₀?"
+      answer_expr: "100*(T_exact_at(90)/T0 - 1)"
+      tolerance_pct: 5
+      points: 3
+    - type: choice
+      prompt_md: "How does the period change if the mass is doubled?"
+      choices: ["Increases", "Decreases", "Does not change"]
+      correct_choice: 2
+      points: 2
+```
+(`T_exact_at(θ)` is a helper exposed by `answers_env`.)
+
+**Done when:** `seed.py` runs twice without errors, and the rows are visible in `psql`.
+
+### Step 4 — Auth + core REST (3 days)
+Subset of [08_backend_api.md](08_backend_api.md):
+
+| Endpoint | Notes |
+|----------|-------|
+| `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`, `GET /api/me` | JWT in memory on the client, refresh in httpOnly cookie |
+| `GET /api/assignments?mine=1` | Student: open assignments + my status |
+| `GET /api/assignments/{id}` | Lab objectives, tasks (prompts only), my attempts |
+| `POST /api/assignments/{id}/sessions` | Creates/resumes session. Creates the **variant** on first call: deterministic `seed = hash(assignment_id, student_id)` |
+| `GET /api/sessions/{id}` | Session, variant params, twin schema, runs, draft answers |
+| `PUT /api/sessions/{id}/draft` | Save answer drafts (JSONB on the session) |
+| `GET /api/runs/{id}/telemetry`, `GET /api/runs/{id}/telemetry.csv` | Downsampled series / full CSV |
+| `GET /api/assignments/{id}/submissions` | Teacher: table of submissions |
+
+`app/labs/variants.py`: generate params from `variant_rules` (ranges with steps, choices), merged over the twin defaults. Unit-tested for determinism and range limits.
+
+**Done when:** pytest covers login, role checks (student can't read another student's session), and variant determinism.
+
+### Step 5 — Engine in the API + WebSocket (4–5 days)
+- `engine/twinlab_engine/runner.py`: `RunLoop`, an asyncio task per run with drift-corrected pacing, applying pending controls each frame, calling `on_frame(frame)` and `on_stop(metrics)`.
+- `backend/app/twins/engine_client.py`: `EngineClient` interface + `InProcessEngine` implementation (dict of `run_id → RunLoop`). **This is the seam where Redis goes later.**
+- `backend/app/twins/recorder.py`: buffers frames, bulk-inserts into `telemetry` every 1 s (`COPY` via asyncpg).
+- `backend/app/sessions/ws.py`: `/ws/sessions/{id}?token=`, MVP message subset:
+  - client: `run.start`, `run.pause`, `run.resume`, `run.reset`, `run.stop`, `control.set`, `ping`
+  - server: `hello`, `run.started`, `frames`, `run.summary`, `ack`, `error`, `pong`
+- Validation of `control.set` against `param_schema` (range, `x-live`, locked-by-variant) → `control_events` row.
+- On WS disconnect: pause, stop after 60 s.
+- `scripts/ws_client.py`: a tiny CLI that logs in, starts a run, changes damping, and prints frames. It lets you test the backend before the UI exists.
+
+**Done when:** the CLI shows ~30 frames/s, the period in `run.summary` matches the engine test, and telemetry rows are in the DB.
+
+### Step 6 — Frontend shell (3 days)
+- Login page, auth store, protected routes by role, API client generated from OpenAPI.
+- App layout (top bar, language switch RU/EN, user menu).
+- Student **Dashboard**: assigned labs with status and deadline.
+- **Lab intro** page: objectives, my variant summary, [Start] → creates session → `/workspace/:sessionId`.
+- Teacher **Submissions** page: table (student, submitted at, score, late).
+
+**Done when:** a student and a teacher can each log in and see their pages with seeded data.
+
+### Step 7 — Lab Workspace (8–10 days) ★ the biggest step
+Layout and components from [07 §4.1, §5](07_frontend.md):
+1. `realtime/wsClient.ts`: connect, reconnect with backoff, typed messages, `req`/`ack`.
+2. `stores/liveStore.ts`: ring buffers (`Float64Array`/`Float32Array`) per signal, written outside React.
+3. `features/workspace/LiveChart.tsx`: uPlot reading the ring buffer every 2nd animation frame, signal toggles, pause.
+4. `features/workspace/SchemaForm.tsx`: sliders/selects from `param_schema`, `x-group` sections, locked params, `x-live` enabled while running, throttle 10 msg/s.
+5. `twins/pendulum/Scene.tsx`: pivot, rod, bob, trail. `useFrame` interpolates θ between the two latest frames (~70 ms render delay). Energy bar overlay.
+6. `RunControls`, `MetricsPanel` (live + summary).
+7. `TaskPanel`: task list, Markdown + KaTeX, numeric/choice inputs with debounced draft save.
+8. 2D SVG fallback if WebGL is unavailable (can be very simple in the MVP).
+
+**Done when:** the pendulum swings smoothly at 60 fps, the chart scrolls live, damping changes take effect while running, changing L needs a reset, and the metrics show the period.
+
+### Step 8 — Submission + auto-grading + results (3–4 days)
+- `app/assessment/grading.py`:
+  - build `env = variant params ∪ model.answers_env(params)`
+  - `numeric`: SymPy-evaluate `answer_expr` in `env`, then correct if `|a − e| ≤ tol% · |e|`
+  - `choice`: exact match
+  - score = sum of points. Store `expected` next to the answer (for the teacher and the thesis)
+- `POST /api/sessions/{id}/submission` → instant per-task result. Session status `submitted`. Late flag.
+- Student **Results** page: per task, your answer vs. correct/incorrect (the expected value is shown after the due date only, so students can't share answers).
+- Teacher: click a submission row to see answers vs. expected.
+- Unit tests: tolerance edges, missing answers, expressions that use `answers_env` helpers.
+
+**Done when:** the full student flow works end to end and the teacher sees the score.
+
+### Step 9 — Hardening + demo (3 days)
+- Playwright E2E: student happy path (login → run → change param → submit → results) and teacher table.
+- `docker compose up` on a clean machine + `seed.py` works following the README alone.
+- Basic load check: 20 concurrent runs via `scripts/ws_client.py --n 20`, record CPU and frame timing (first numbers for Chapter 4).
+- Optional: deploy to a VPS with Caddy (reuse the kz_quiz `deploy/` setup).
+- Record a 2-minute demo video and show it to the supervisor at **M3**.
+
+## 5. MVP acceptance checklist (the demo script)
+
+- [ ] `./scripts/dev.sh` (or `docker compose up` + seed) gives a working system from scratch
+- [ ] Student logs in (RU or EN) and sees "Lab 1. Period of a pendulum" with a deadline
+- [ ] Two students get **different** L / θ₀ values
+- [ ] Run: the 3D pendulum swings smoothly, the θ/ω chart updates live
+- [ ] Damping changes live. L is locked by the variant
+- [ ] Stop: the measured period appears in the metrics
+- [ ] Answers auto-save. After a page reload the drafts are still there
+- [ ] Submit: per-task correct/incorrect + total score, checked against **that student's** variant
+- [ ] Teacher sees the submissions table and opens one submission
+- [ ] Telemetry of a run downloads as CSV
+- [ ] CI green. Engine and grading tests pass
+
+## 6. Order of work (suggested calendar)
+
+| Week | Work |
+|------|------|
+| 1 | Step 0, Step 1 (physics + notebook), start Step 2 |
+| 2 | Step 2 done, Step 3 |
+| 3 | Step 4, start Step 5 |
+| 4 | Step 5 done (backend complete, tested with the CLI) |
+| 5 | Step 6, start Step 7 |
+| 6–7 | Step 7 (workspace) |
+| 8 | Step 8, Step 9 → **M3 demo** |
+
+Thesis work in parallel: Chapter 1 literature review (weeks 1–4), Chapter 2 design sections from these docs (weeks 3–8).
+
+## 7. After the MVP (what plugs in where)
+
+| Next feature | Plugs into |
+|--------------|------------|
+| AI tutor | New `tutor/` module. Reads twin state from `EngineClient`. Drawer in the workspace |
+| DC motor twin | New engine model + `twins/dcMotor/Scene.tsx` + YAML lab. **No core changes** |
+| Separate engine process + Redis | Replace `InProcessEngine` with `RedisEngineClient` |
+| Thermal bench / MQTT | `bridge/` service + device tables. The engine compares device vs sim |
+| Lab editor + AI drafts | UI writes the same `labs` / `lab_tasks` rows the YAML seed writes |

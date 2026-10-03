@@ -1,0 +1,105 @@
+# TwinLab — Interactive Digital Twin Laboratory
+
+**Diploma topic (RU):** Проектирование лаборатории интерактивных цифровых двойников для изучения университетских курсов на основе технологий ИИ и ЦД
+
+**Diploma topic (EN):** Design of an interactive digital-twin laboratory for studying university courses based on AI and digital-twin technologies
+
+**Working name:** TwinLab
+
+---
+
+## Аннотация (short abstract, RU)
+
+Разрабатывается веб-платформа «TwinLab»: виртуальная лаборатория, в которой
+студенты выполняют лабораторные работы университетских курсов (физика, теория
+автоматического управления, теплотехника) на интерактивных цифровых двойниках
+физических объектов. Двойник — это математическая модель объекта в реальном
+времени с 3D-визуализацией, графиками и управлением. Для одного стенда
+реализована двусторонняя связь с реальным физическим устройством (ESP32 + датчики,
+MQTT). Модули ИИ: ИИ-тьютор (LLM + RAG по материалам курса, видит состояние
+двойника), генерация вариантов и автопроверка лабораторных работ, адаптивная
+траектория обучения (Bayesian Knowledge Tracing), калибровка двойника и
+обнаружение аномалий по телеметрии.
+
+## The idea in one paragraph
+
+A university lab costs money, has limited seats, and is open only a few hours a week.
+TwinLab gives every student a **digital twin** of the lab bench in the browser: a live
+simulation of the real object (pendulum, DC motor with PID, thermal chamber), drawn in 3D,
+with real-time charts and controls. One bench also exists **physically** (ESP32 + sensors),
+and its twin stays in sync with it over MQTT. That makes it a real digital twin, not just a
+simulation. On top of that sits an **AI layer**: a tutor that knows the course materials
+*and* what is happening in the student's twin right now, AI-assisted lab authoring and
+grading for teachers, and learning analytics that pick each student's next step.
+
+## How it works (one lab, end to end)
+
+1. **Teacher** uploads lecture PDFs / lab manuals → they are chunked and embedded for the AI tutor.
+2. Teacher creates a lab: picks a twin (e.g. *DC motor + PID*), writes or **AI-generates**
+   the objectives and tasks, sets parameter ranges → every student gets a **unique variant**.
+3. Teacher assigns the lab to a group with a deadline.
+4. **Student** opens the Lab Workspace: 3D twin in the center, controls on the right, live
+   charts below, tasks on the left, AI tutor in a side drawer.
+5. Student changes parameters and runs experiments. The simulation runs on the server and
+   streams state over WebSocket at 20–30 Hz. Every action is logged.
+6. Student is stuck → asks the **AI tutor**. The tutor sees the lab, the current twin state
+   (e.g. "overshoot 34 %, Kp = 12") and course materials. It answers with hints, not the
+   final answer, and can *propose* parameter changes that the student applies with one click.
+7. Student submits answers. Numeric answers are **checked automatically** against values the
+   twin model computes for the student's own variant. The written conclusion gets
+   **AI rubric feedback**, and the teacher confirms the grade.
+8. **Skill mastery** (BKT) is updated → dashboard recommends what to do next.
+9. Teacher sees group analytics: mastery heatmap, common mistakes, what students ask the tutor.
+10. In **hardware mode** the same flow runs against the physical bench. The twin runs in
+    parallel, and the gap between measured and simulated values is used for **calibration**
+    and **anomaly detection**.
+
+## Documents
+
+| # | File | What it covers |
+|---|------|----------------|
+| 1 | [docs/01_pm.md](docs/01_pm.md) | Project management: charter, scope, roadmap (Gantt), WBS, backlog, risks |
+| 2 | [docs/02_requirements.md](docs/02_requirements.md) | Actors, use cases, functional and non-functional requirements |
+| 3 | [docs/03_architecture.md](docs/03_architecture.md) | System architecture, components, data flows, sequence diagrams, deployment |
+| 4 | [docs/04_erd.md](docs/04_erd.md) | ERD (Mermaid) and full table definitions |
+| 5 | [docs/05_digital_twins.md](docs/05_digital_twins.md) | Twin catalog: math models, parameters, scenarios, hardware bench |
+| 6 | [docs/06_ai_modules.md](docs/06_ai_modules.md) | AI tutor (RAG + tools), lab generation, grading, BKT, calibration, anomalies |
+| 7 | [docs/07_frontend.md](docs/07_frontend.md) | Screens, routes, wireframes, component tree, real-time rendering |
+| 8 | [docs/08_backend_api.md](docs/08_backend_api.md) | REST endpoints, WebSocket protocol, MQTT topics |
+| 9 | [docs/09_thesis_structure.md](docs/09_thesis_structure.md) | Thesis chapter outline, novelty, experiment and evaluation plan |
+| 10 | [docs/10_mvp_plan.md](docs/10_mvp_plan.md) | Step-by-step plan to the MVP (M3): scope, shortcuts, 9 steps, acceptance checklist |
+
+Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 when building.
+
+## Run locally
+
+_Placeholder. Filled in as the [MVP plan](docs/10_mvp_plan.md) steps land._
+
+## Tech stack (summary)
+
+| Layer | Choice |
+|-------|--------|
+| Frontend | React 19 + TypeScript + Vite, Tailwind CSS, React Router, TanStack Query, Zustand |
+| 3D / charts | React Three Fiber + drei (3D twins), uPlot (live telemetry), Recharts (analytics) |
+| Backend | FastAPI (Python 3.12), SQLAlchemy 2, Alembic, Pydantic v2 |
+| Simulation | NumPy / SciPy (RK4 / `solve_ivp`) in an asyncio twin engine |
+| Database | PostgreSQL 16 + **TimescaleDB** (telemetry) + **pgvector** (RAG embeddings) |
+| Messaging | Redis (pub/sub + job queue via `arq`), Eclipse Mosquitto (MQTT for devices) |
+| AI | Claude API (`claude-opus-5-5`) behind a provider adapter; local `bge-m3` embeddings; scikit-learn |
+| Hardware | ESP32 + DS18B20 + PTC heater + fan (thermal bench), MicroPython/Arduino firmware |
+| Infra | Docker Compose, Caddy (HTTPS), GitHub Actions CI |
+
+## Glossary
+
+| Term | Meaning |
+|------|---------|
+| **Digital Model (DM)** | Virtual model with no automatic data link to a physical object |
+| **Digital Shadow (DS)** | One-way automatic link: physical → virtual |
+| **Digital Twin (DT)** | Two-way automatic link: physical ⇄ virtual (Kritzinger et al., 2018) |
+| **Twin model** | A twin *type* (pendulum, DC motor…) — equations + parameter schema |
+| **Twin run** | One execution of a twin with a fixed parameter set (start → stop) |
+| **Lab session** | A student's work on one assigned lab; contains one or more runs |
+| **HIL** | Hardware-in-the-loop: the twin runs alongside a real device |
+| **RAG** | Retrieval-Augmented Generation: the LLM answers using retrieved course text |
+| **BKT** | Bayesian Knowledge Tracing: probabilistic estimate of skill mastery |
+| **Telemetry** | Time series of signals (θ, ω, T, …) from the simulation or the device |
