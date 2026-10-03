@@ -7,3 +7,34 @@
 body {
   @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
 }
+
+/* Lab text rendered from Markdown (no typography plugin needed). */
+.markdown :where(p, ul, ol) {
+  margin-block: 0.5rem;
+}
+.markdown :where(ul) {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.markdown :where(ol) {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.markdown :where(li) {
+  margin-block: 0.25rem;
+}
+.markdown :where(strong) {
+  font-weight: 600;
+}
+.markdown :where(code) {
+  border-radius: 0.25rem;
+  background: rgb(148 163 184 / 0.15);
+  padding: 0.1rem 0.3rem;
+  font-size: 0.9em;
+}
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown > :last-child {
+  margin-bottom: 0;
+}

@@ -85,10 +85,11 @@ Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 w
 
 ## Run locally
 
-Current state: **MVP Step 5 done**: the pendulum runs on the server in real time and streams
-~30 frames/s over a WebSocket, with live parameter changes, pause/resume/reset, telemetry
-recording and control logging, on top of login, the core API, the schema and the seed data.
-API docs: http://localhost:8000/api/docs. See the [MVP plan](docs/10_mvp_plan.md) for what comes next.
+Current state: **MVP Step 6 done**: the web app has login (session kept across reloads), a
+student dashboard and lab intro page (Markdown + formulas, per-student variant, start/continue),
+and the teacher's assignment list and submissions table, in Russian and English. Underneath:
+the live pendulum stream over WebSocket (Step 5), the core API, the schema and the seed data.
+See the [MVP plan](docs/10_mvp_plan.md) for what comes next.
 
 Needs [Docker](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/) and Node.js 24 (npm).
 
@@ -96,7 +97,8 @@ Needs [Docker](https://www.docker.com/products/docker-desktop/), [uv](https://do
 ```bash
 ./scripts/dev.sh
 ```
-Open http://localhost:5173 and look for "API ok". API docs: http://localhost:8000/api/docs.
+Open http://localhost:5173 and sign in with a demo account (below). API health:
+http://localhost:5173/status, API docs: http://localhost:8000/api/docs.
 Ctrl+C stops the apps. The database keeps running; stop it with `docker compose stop db`.
 
 The database uses port **5433** so it doesn't clash with a locally installed PostgreSQL on 5432.
@@ -137,7 +139,7 @@ cd engine && uv sync && uv run pytest && uv run ruff check . && uv run mypy
 cd backend && uv sync && uv run pytest && uv run ruff check . && uv run mypy
 ```
 ```bash
-cd frontend && npm ci && npm run lint && npm run typecheck && npm run build
+cd frontend && npm ci && npm run lint && npm run typecheck && npm test && npm run build
 ```
 CI runs the same checks on every push (`.github/workflows/ci.yml`).
 

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ApiError } from '../../api/client.ts'
-import { useHealth } from '../../api/health.ts'
+import { useHealth } from '../../api/queries.ts'
 
 type Tone = 'ok' | 'warn' | 'error' | 'idle'
 

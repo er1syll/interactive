@@ -1,22 +1,98 @@
+import { useAuthStore } from '../stores/authStore.ts'
+import type { TokenOut } from './types.ts'
+
 /** Error for a non-2xx API response. ``body`` is the parsed JSON (or null). */
 export class ApiError extends Error {
   readonly status: number
   readonly body: unknown
+  /** Seconds from a Retry-After header (429), if any. */
+  readonly retryAfter: number | null
 
-  constructor(status: number, body: unknown) {
+  constructor(status: number, body: unknown, retryAfter: number | null = null) {
     super(`API request failed with status ${status}`)
     this.name = 'ApiError'
     this.status = status
     this.body = body
+    this.retryAfter = retryAfter
+  }
+
+  /** FastAPI's ``detail`` message, when it is a plain string. */
+  get detail(): string | null {
+    const detail = (this.body as { detail?: unknown } | null)?.detail
+    return typeof detail === 'string' ? detail : null
   }
 }
 
-export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
-    headers: { Accept: 'application/json', ...init?.headers },
-  })
-  const body: unknown = await response.json().catch(() => null)
-  if (!response.ok) throw new ApiError(response.status, body)
-  return body as T
+let refreshing: Promise<boolean> | null = null
+
+/**
+ * Get a new access token with the refresh cookie. Parallel callers share one
+ * request. Signs out (and resolves false) if the session can't be renewed.
+ */
+export function refreshSession(): Promise<boolean> {
+  refreshing ??= (async () => {
+    const { signIn, signOut } = useAuthStore.getState()
+    try {
+      const response = await fetch('/api/auth/refresh', {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+      })
+      if (!response.ok) {
+        signOut()
+        return false
+      }
+      signIn((await response.json()) as TokenOut)
+      return true
+    } catch {
+      signOut()
+      return false
+    } finally {
+      refreshing = null
+    }
+  })()
+  return refreshing
+}
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  body?: unknown
+  signal?: AbortSignal
+  /** Send the access token (and renew it once on 401). Default true. */
+  auth?: boolean
+}
+
+function parseRetryAfter(value: string | null): number | null {
+  if (value === null) return null
+  const seconds = Number(value)
+  return Number.isFinite(seconds) ? seconds : null
+}
+
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, signal, auth = true } = options
+
+  const send = () => {
+    const headers: Record<string, string> = { Accept: 'application/json' }
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    const token = useAuthStore.getState().token
+    if (auth && token) headers.Authorization = `Bearer ${token}`
+    return fetch(path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    })
+  }
+
+  let response = await send()
+  if (response.status === 401 && auth && useAuthStore.getState().token) {
+    // The access token expired: renew it once and try again.
+    if (await refreshSession()) response = await send()
+  }
+
+  const data: unknown =
+    response.status === 204 ? undefined : await response.json().catch(() => null)
+  if (!response.ok) {
+    throw new ApiError(response.status, data, parseRetryAfter(response.headers.get('Retry-After')))
+  }
+  return data as T
 }

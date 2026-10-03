@@ -25,6 +25,149 @@
       }
     }
   },
+  "common": {
+    "loading": "Loading…"
+  },
+  "nav": {
+    "label": "Main menu",
+    "myLabs": "My labs",
+    "assignments": "Assignments",
+    "signOut": "Sign out"
+  },
+  "roles": {
+    "student": "Student",
+    "teacher": "Teacher",
+    "admin": "Administrator"
+  },
+  "login": {
+    "title": "Sign in",
+    "subtitle": "Sign in to open your lab work.",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "wrong": "Wrong email or password",
+    "devHint": "Demo accounts: student1@example.com … student3@example.com, teacher@example.com. The password is in backend/.env.seed."
+  },
+  "errors": {
+    "generic": "Something went wrong. Please try again.",
+    "network": "Can't reach the server. Check your connection.",
+    "server": "Server error. Please try again later.",
+    "notFound": "Not found, or you don't have access.",
+    "forbidden": "You don't have permission for this.",
+    "tooMany": "Too many attempts. Wait {{seconds}} s.",
+    "noAttempts": "No attempts left for this assignment.",
+    "notOpen": "This assignment is not open yet.",
+    "noHardware": "Real bench mode is not available yet."
+  },
+  "dashboard": {
+    "title": "My labs",
+    "helloGroup": "{{name}} · group {{groups}}",
+    "empty": "No assignments yet. When your teacher assigns a lab, it will appear here.",
+    "start": "Start",
+    "continue": "Continue",
+    "open": "Open"
+  },
+  "assignment": {
+    "due": "Due",
+    "overdue": "overdue",
+    "attempts": "Attempts",
+    "attemptsOf": "{{used}} of {{max}}",
+    "maxScore": "Max score",
+    "opensAt": "Opens {{date}}"
+  },
+  "progress": {
+    "not_started": "Not started",
+    "in_progress": "In progress",
+    "submitted": "Submitted",
+    "graded": "Graded",
+    "abandoned": "Missed"
+  },
+  "sessionStatus": {
+    "active": "active",
+    "submitted": "submitted",
+    "graded": "graded",
+    "reviewed": "reviewed",
+    "abandoned": "missed"
+  },
+  "lab": {
+    "objectives": "Objectives",
+    "instructions": "Procedure",
+    "tasks": "Tasks",
+    "timeLimit": "Time for the lab",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "points_one": "{{count}} point",
+    "points_other": "{{count}} points",
+    "start": "Start the lab",
+    "continue": "Continue the lab",
+    "newAttempt": "Start a new attempt",
+    "lateNote": "The deadline has passed: you can still do the lab, but it will be marked late.",
+    "yourVariant": "Your variant",
+    "variantAfterStart": "Your variant's values appear when you start the lab."
+  },
+  "taskType": {
+    "numeric": "Number",
+    "choice": "Multiple choice",
+    "text": "Text",
+    "observation": "From the chart",
+    "goal": "Goal"
+  },
+  "params": {
+    "locked": "fixed",
+    "live": "changes during a run"
+  },
+  "units": {
+    "m": "m",
+    "kg": "kg",
+    "deg": "°",
+    "rad": "rad",
+    "rad/s": "rad/s",
+    "m/s²": "m/s²",
+    "N·m·s": "N·m·s",
+    "J": "J",
+    "s": "s"
+  },
+  "enumLabels": {
+    "Moon": "Moon",
+    "Mars": "Mars",
+    "Earth": "Earth",
+    "Jupiter": "Jupiter"
+  },
+  "twins": {
+    "pendulum": {
+      "params": {
+        "L": "String length L",
+        "m": "Bob mass m",
+        "b": "Damping coefficient b",
+        "g": "Gravity g",
+        "theta0": "Initial angle θ₀"
+      }
+    }
+  },
+  "workspace": {
+    "backToLab": "Back to the lab description",
+    "attempt": "Attempt {{number}}",
+    "comingSoonTitle": "The interactive pendulum will be here",
+    "comingSoonText": "The 3D model, live chart and parameter controls arrive in the next step (MVP step 7)."
+  },
+  "teacher": {
+    "assignmentsTitle": "Assignments",
+    "assignmentsSubtitle": "Labs assigned to your groups.",
+    "empty": "You haven't assigned any labs yet.",
+    "lab": "Lab",
+    "group": "Group",
+    "state": "State",
+    "upcoming": "Not open yet",
+    "open": "Open",
+    "closed": "Past due",
+    "summary": "Group summary",
+    "student": "Student",
+    "progress": "Progress",
+    "lastStarted": "Last started",
+    "submitted": "Submitted",
+    "score": "Score",
+    "late": "late"
+  },
   "status": {
     "title": "System status",
     "checking": "Checking the API…",
