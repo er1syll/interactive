@@ -7,6 +7,7 @@ const KNOWN_DETAILS: Record<string, string> = {
   'No attempts left for this assignment': 'errors.noAttempts',
   'This assignment is not open yet': 'errors.notOpen',
   'Hardware mode is not available yet': 'errors.noHardware',
+  'This session is no longer active': 'errors.sessionClosed',
   'Wrong email or password': 'login.wrong',
 }
 

@@ -30,6 +30,13 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <RoleHome /> },
               {
+                // Students see their own; teachers and admins see their groups'.
+                path: '/submissions/:submissionId',
+                lazy: async () => ({
+                  Component: (await import('../features/results/ResultsPage.tsx')).ResultsPage,
+                }),
+              },
+              {
                 element: <RequireRole roles={['student']} />,
                 children: [
                   {

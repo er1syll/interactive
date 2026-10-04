@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.labs.access import AssignmentContext
 from app.labs.views import lab_detail
-from app.models import LabSession, LabVariant, TwinRun, User
+from app.models import LabSession, LabVariant, Submission, TwinRun, User
 from app.users.schemas import UserBrief
 
 from .schemas import RunBrief, SessionOut, TwinOut, VariantOut
@@ -22,6 +22,9 @@ async def build_session_out(
         raise LookupError("session without variant or student")
     runs = await session.scalars(
         select(TwinRun).where(TwinRun.session_id == lab_session.id).order_by(TwinRun.started_at)
+    )
+    submission_id = await session.scalar(
+        select(Submission.id).where(Submission.session_id == lab_session.id)
     )
     return SessionOut(
         id=lab_session.id,
@@ -41,4 +44,5 @@ async def build_session_out(
         twin=TwinOut.model_validate(ctx.twin),
         lab=lab_detail(ctx.lab, ctx.twin),
         runs=[RunBrief.model_validate(run) for run in runs],
+        submission_id=submission_id,
     )

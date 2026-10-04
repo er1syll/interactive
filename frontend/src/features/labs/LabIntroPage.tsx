@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 
 import { useAssignment, useSession, useStartSession } from '../../api/queries.ts'
 import type { AssignmentDetail } from '../../api/types.ts'
@@ -9,10 +9,11 @@ import { PageHeader } from '../../components/PageHeader.tsx'
 import { ParamTable } from '../../components/ParamTable.tsx'
 import { ProgressBadge } from '../../components/ProgressBadge.tsx'
 import { TaskList } from '../../components/TaskList.tsx'
+import { Badge } from '../../components/ui/Badge.tsx'
 import { Button } from '../../components/ui/Button.tsx'
 import { Card, Loading, Notice, Spinner } from '../../components/ui/Feedback.tsx'
 import { errorMessage } from '../../lib/errors.ts'
-import { formatDateTime, formatRelative } from '../../lib/format.ts'
+import { formatDateTime, formatNumber, formatRelative } from '../../lib/format.ts'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -98,8 +99,15 @@ export function LabIntroPage() {
                 </div>
               )}
               <div>
-                <dt className="text-slate-500 dark:text-slate-400">{t('assignment.maxScore')}</dt>
-                <dd>{assignment.max_score}</dd>
+                <dt className="text-slate-500 dark:text-slate-400">
+                  {assignment.my_score != null ? t('assignment.myScore') : t('assignment.maxScore')}
+                </dt>
+                <dd className="tabular-nums">
+                  {assignment.my_score != null && (
+                    <span className="font-semibold">{formatNumber(assignment.my_score, lng)} / </span>
+                  )}
+                  {formatNumber(assignment.max_score, lng)}
+                </dd>
               </div>
             </dl>
             <Button className="mt-5 w-full" onClick={begin} disabled={!canStart || start.isPending}>
@@ -121,6 +129,37 @@ export function LabIntroPage() {
               </div>
             )}
           </Card>
+
+          {sessions.length > 0 && (
+            <Card>
+              <h2 className="mb-2 font-semibold">{t('lab.attemptsTitle')}</h2>
+              <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+                {sessions.map((s) => (
+                  <li key={s.id} className="flex items-center justify-between gap-3 py-2">
+                    <span className="flex items-center gap-2">
+                      {t('workspace.attempt', { number: s.attempt_no })}
+                      <Badge tone={s.status === 'active' ? 'blue' : 'neutral'}>
+                        {t(`sessionStatus.${s.status}`)}
+                      </Badge>
+                    </span>
+                    <span className="flex items-center gap-3">
+                      {s.score != null && (
+                        <span className="font-medium tabular-nums">
+                          {formatNumber(s.score, lng)} / {formatNumber(assignment.max_score, lng)}
+                        </span>
+                      )}
+                      <Link
+                        to={s.submission_id ? `/submissions/${s.submission_id}` : `/workspace/${s.id}`}
+                        className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+                      >
+                        {s.submission_id ? t('lab.viewResults') : t('lab.open')}
+                      </Link>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
           <Card>
             <h2 className="mb-2 font-semibold">{t('lab.yourVariant')}</h2>

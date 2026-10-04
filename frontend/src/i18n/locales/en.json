@@ -57,7 +57,8 @@
     "tooMany": "Too many attempts. Wait {{seconds}} s.",
     "noAttempts": "No attempts left for this assignment.",
     "notOpen": "This assignment is not open yet.",
-    "noHardware": "Real bench mode is not available yet."
+    "noHardware": "Real bench mode is not available yet.",
+    "sessionClosed": "This attempt has already been submitted."
   },
   "dashboard": {
     "title": "My labs",
@@ -73,7 +74,8 @@
     "attempts": "Attempts",
     "attemptsOf": "{{used}} of {{max}}",
     "maxScore": "Max score",
-    "opensAt": "Opens {{date}}"
+    "opensAt": "Opens {{date}}",
+    "myScore": "Your score"
   },
   "progress": {
     "not_started": "Not started",
@@ -103,7 +105,10 @@
     "newAttempt": "Start a new attempt",
     "lateNote": "The deadline has passed: you can still do the lab, but it will be marked late.",
     "yourVariant": "Your variant",
-    "variantAfterStart": "Your variant's values appear when you start the lab."
+    "variantAfterStart": "Your variant's values appear when you start the lab.",
+    "attemptsTitle": "My attempts",
+    "viewResults": "Results",
+    "open": "Open"
   },
   "taskType": {
     "numeric": "Number",
@@ -211,7 +216,40 @@
     "saveError": "Not saved",
     "answer": "Answer",
     "answerPlaceholder": "Your answer",
-    "invalidNumber": "Enter a number, e.g. 2.01"
+    "invalidNumber": "Enter a number, e.g. 2.01",
+    "submit": "Submit",
+    "submitTitle": "Submit your work?",
+    "submitText": "Your answers are checked at once and can't be changed afterwards. A running experiment will stop.",
+    "unanswered": "Tasks without an answer: {{count}}",
+    "fixInvalid": "Fix the answers marked in red first.",
+    "confirmSubmit": "Submit",
+    "cancel": "Cancel",
+    "viewResults": "See the results"
+  },
+  "results": {
+    "title": "Results",
+    "score": "Score",
+    "submittedAt": "Submitted",
+    "late": "late",
+    "task": "Task",
+    "yourAnswer": "Your answer",
+    "studentAnswer": "Student's answer",
+    "expected": "Correct answer",
+    "correct": "correct",
+    "incorrect": "incorrect",
+    "pending": "graded by the teacher",
+    "gradingError": "could not be checked automatically",
+    "noAnswer": "no answer",
+    "expectedHidden": "Correct answers are shown after the due date: {{date}}.",
+    "tolerance": "tolerance ±{{pct}}%",
+    "variant": "Your variant",
+    "studentVariant": "Student's variant",
+    "newAttempt": "New attempt",
+    "attemptsLeft": "Attempts left: {{count}}",
+    "backToLab": "Back to the lab",
+    "backToGroup": "Back to the group",
+    "allCorrect": "All answers are correct!",
+    "openWorkspace": "Open the twin"
   },
   "teacher": {
     "assignmentsTitle": "Assignments",

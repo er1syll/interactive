@@ -7,28 +7,19 @@ from collections import defaultdict
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.core.deps import CurrentUser, SessionDep
 from app.labs.access import get_assignment_for, progress_status, teaches
 from app.labs.schemas import Progress
 from app.models import GroupMember, LabSession, Submission, User
-from app.models.enums import Role, SubmissionStatus
+from app.models.enums import Role
 from app.users.schemas import UserBrief
 
+from .schemas import SubmissionBrief
+
 router = APIRouter(prefix="/api/assignments", tags=["assessment"])
-
-
-class SubmissionBrief(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: uuid.UUID
-    submitted_at: datetime
-    auto_score: float | None
-    final_score: float | None
-    is_late: bool
-    status: SubmissionStatus
 
 
 class StudentRow(BaseModel):

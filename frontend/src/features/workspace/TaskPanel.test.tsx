@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SessionOut } from '../../api/types.ts'
@@ -82,8 +82,62 @@ describe('TaskPanel', () => {
   })
 
   it('is read-only when the student cannot edit', () => {
-    render(<TaskPanel session={SESSION} canEdit={false} />)
+    render(<TaskPanel session={SESSION} canEdit={false} onSubmitted={vi.fn()} />)
     expect(screen.getByRole('textbox', { name: 'Answer' })).toBeDisabled()
     expect(screen.getByRole('radio', { name: 'No change' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Submit' })).not.toBeInTheDocument()
+  })
+
+  it('submits the current answers after a confirmation', async () => {
+    const submission = { id: 'sub-1' }
+    const fetchFn = vi.fn(() => Promise.resolve(jsonResponse(submission, 201)))
+    vi.stubGlobal('fetch', fetchFn)
+    const onSubmitted = vi.fn()
+    render(<TaskPanel session={SESSION} canEdit onSubmitted={onSubmitted} />)
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Answer' }), { target: { value: '2,05' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    expect(screen.getByText('Tasks without an answer: 1')).toBeInTheDocument() // the choice
+    expect(fetchFn).not.toHaveBeenCalled()
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Submit your work?' })).getByRole('button', { name: 'Submit' }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(fetchFn).toHaveBeenCalledOnce() // the pending draft save was cancelled
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/sessions/session-1/submission')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(init.body as string)).toEqual({ answers: { t1: 2.05, t4: null } })
+    expect(onSubmitted).toHaveBeenCalledWith(submission)
+  })
+
+  it('does not submit while an answer is not a number', () => {
+    vi.stubGlobal('fetch', vi.fn())
+    render(<TaskPanel session={SESSION} canEdit onSubmitted={vi.fn()} />)
+    fireEvent.change(screen.getByRole('textbox', { name: 'Answer' }), { target: { value: 'two' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+
+    const dialog = screen.getByRole('group', { name: 'Submit your work?' })
+    expect(within(dialog).getByText('Fix the answers marked in red first.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Submit' })).toBeDisabled()
+  })
+
+  it('shows why a submission failed', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(jsonResponse({ detail: 'This session is no longer active' }, 409))),
+    )
+    const onSubmitted = vi.fn()
+    render(<TaskPanel session={SESSION} canEdit onSubmitted={onSubmitted} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }))
+    fireEvent.click(within(screen.getByRole('group', { name: 'Submit your work?' })).getByRole('button', { name: 'Submit' }))
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('This attempt has already been submitted.')
+    expect(onSubmitted).not.toHaveBeenCalled()
   })
 })

@@ -87,8 +87,8 @@ Run start/stop/control goes over **WebSocket** (section 3), not REST.
 ### Assessment
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
-| POST | `/api/sessions/{id}/submission` | S | Submit `{answers: [{task_id, answer}], conclusion_md}` → instant results for numeric/choice/observation/goal tasks |
-| GET | `/api/submissions/{id}` | S (own), T | Result: per task, AI feedback (when ready), final score |
+| POST | `/api/sessions/{id}/submission` | S | Submit `{answers?: {task_id: answer}, conclusion_md?}` (no `answers` → the saved draft) → `201` with the graded result. Ends the session (`graded`, or `submitted` if a task needs the teacher), stops its live run and makes every open tab read-only. `409` if already submitted. Late submissions are allowed and flagged `is_late` |
+| GET | `/api/submissions/{id}` | S (own), T | Result: score, per task the answer, `is_correct` (`null` = graded by the teacher), points and `expected`. Students see `expected` only after the due date (`expected_visible`) |
 | GET | `/api/review?assignment_id=&status=` | T | Review queue |
 | PATCH | `/api/submissions/{id}/review` | T | `{final_score, teacher_comment, answer_overrides[]}` → status `reviewed` |
 
@@ -165,6 +165,7 @@ an `ack` / `error` with the same `req`. At most 20 control messages per second p
 | `run.params` | `{run_id, params, changed, t}` |
 | `run.status` | `{run_id, status: "paused"\|"running", t}`, always sent before the frames that follow it |
 | `run.summary` | `{run_id, status: "stopped"\|"failed", t, metrics, error}` |
+| `session.closed` | `{status: "graded"\|"submitted"}`: the session was submitted (in any tab); its run has stopped and control is off |
 | `ack` / `error` | `{req}` / `{req, code, message}` |
 | `pong` | `{req}` |
 | *later* `run.metrics`, `anomaly`, `device.status` | Not in the MVP |

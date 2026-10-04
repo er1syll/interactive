@@ -4,6 +4,7 @@ import { useParams } from 'react-router'
 import { useSession } from '../../api/queries.ts'
 import { PageHeader } from '../../components/PageHeader.tsx'
 import { Badge } from '../../components/ui/Badge.tsx'
+import { ButtonLink } from '../../components/ui/Button.tsx'
 import { Loading, Notice } from '../../components/ui/Feedback.tsx'
 import { errorMessage } from '../../lib/errors.ts'
 import { Workspace } from './Workspace.tsx'
@@ -29,6 +30,13 @@ export function WorkspacePage() {
               {t(`sessionStatus.${session.status}`)}
             </Badge>
           </span>
+        }
+        actions={
+          session.submission_id && (
+            <ButtonLink to={`/submissions/${session.submission_id}`} variant="secondary">
+              {t('workspace.viewResults')}
+            </ButtonLink>
+          )
         }
       />
       <Workspace key={session.id} session={session} />

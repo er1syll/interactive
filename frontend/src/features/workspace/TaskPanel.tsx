@@ -2,9 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { api } from '../../api/client.ts'
-import type { SessionOut, TaskPublic } from '../../api/types.ts'
+import type { SessionOut, SubmissionOut, TaskPublic } from '../../api/types.ts'
 import { Markdown } from '../../components/Markdown.tsx'
 import { Badge } from '../../components/ui/Badge.tsx'
+import { Button } from '../../components/ui/Button.tsx'
+import { Notice, Spinner } from '../../components/ui/Feedback.tsx'
+import { errorMessage } from '../../lib/errors.ts'
 
 const SAVE_DELAY_MS = 800
 
@@ -32,7 +35,16 @@ function initialTexts(tasks: TaskPublic[], draft: Draft, lng: string): Record<st
   )
 }
 
-export function TaskPanel({ session, canEdit }: { session: SessionOut; canEdit: boolean }) {
+export function TaskPanel({
+  session,
+  canEdit,
+  onSubmitted,
+}: {
+  session: SessionOut
+  canEdit: boolean
+  /** Shows the "Submit" button; called with the graded submission. */
+  onSubmitted?: (submission: SubmissionOut) => void
+}) {
   const { t, i18n } = useTranslation()
   const tasks = session.lab.tasks
   const [texts, setTexts] = useState(() => initialTexts(tasks, session.draft_answers, i18n.language))
@@ -60,19 +72,49 @@ export function TaskPanel({ session, canEdit }: { session: SessionOut; canEdit: 
     timer.current = setTimeout(() => void save(), SAVE_DELAY_MS)
   }
 
-  async function save() {
+  /** Answers as the API takes them (invalid numbers are left out). */
+  function collect(): Draft {
     const answers: Draft = {}
     for (const [id, text] of Object.entries(latest.current.texts)) {
       const parsed = parseNumber(text)
       if (parsed !== 'invalid') answers[id] = parsed
     }
-    Object.assign(answers, latest.current.choices)
+    return Object.assign(answers, latest.current.choices)
+  }
+
+  async function save() {
     setSaveState('saving')
     try {
-      await api(`/api/sessions/${session.id}/draft`, { method: 'PUT', body: { answers } })
+      await api(`/api/sessions/${session.id}/draft`, { method: 'PUT', body: { answers: collect() } })
       setSaveState('saved')
     } catch {
       setSaveState('error')
+    }
+  }
+
+  const [confirming, setConfirming] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<unknown>(null)
+  const hasInvalid = Object.values(texts).some((text) => parseNumber(text) === 'invalid')
+  const unanswered = tasks.filter((task) => {
+    if (task.type === 'choice') return choices[task.id] == null
+    if (task.id in texts) return parseNumber(texts[task.id] ?? '') === null
+    return false
+  }).length
+
+  async function submit() {
+    if (timer.current) clearTimeout(timer.current) // the submission carries the answers
+    setSubmitting(true)
+    setSubmitError(null)
+    try {
+      const submission = await api<SubmissionOut>(`/api/sessions/${session.id}/submission`, {
+        method: 'POST',
+        body: { answers: collect() },
+      })
+      onSubmitted?.(submission)
+    } catch (err) {
+      setSubmitError(err)
+      setSubmitting(false)
     }
   }
 
@@ -130,6 +172,44 @@ export function TaskPanel({ session, canEdit }: { session: SessionOut; canEdit: 
           </li>
         ))}
       </ol>
+
+      {canEdit && onSubmitted && (
+        <div className="mt-4 border-t border-slate-200 pt-4 dark:border-slate-800">
+          {!confirming ? (
+            <Button className="w-full" onClick={() => setConfirming(true)}>
+              {t('workspace.submit')}
+            </Button>
+          ) : (
+            <div role="group" aria-label={t('workspace.submitTitle')} className="space-y-3">
+              <p className="font-semibold">{t('workspace.submitTitle')}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-400">{t('workspace.submitText')}</p>
+              {unanswered > 0 && (
+                <p className="text-sm text-amber-700 dark:text-amber-400">
+                  {t('workspace.unanswered', { count: unanswered })}
+                </p>
+              )}
+              {hasInvalid && <Notice tone="error">{t('workspace.fixInvalid')}</Notice>}
+              {submitError !== null && <Notice tone="error">{errorMessage(submitError, t)}</Notice>}
+              <div className="flex gap-2">
+                <Button className="flex-1" onClick={() => void submit()} disabled={hasInvalid || submitting}>
+                  {submitting && <Spinner className="h-4 w-4 text-current" />}
+                  {t('workspace.confirmSubmit')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setConfirming(false)
+                    setSubmitError(null)
+                  }}
+                  disabled={submitting}
+                >
+                  {t('workspace.cancel')}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }

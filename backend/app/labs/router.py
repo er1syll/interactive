@@ -11,8 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from twinlab_engine import MODELS
 
+from app.assessment.schemas import submission_score
 from app.core.deps import CurrentUser, SessionDep, require_role
-from app.models import Assignment, LabSession, LabVariant, User
+from app.models import Assignment, LabSession, LabVariant, Submission, User
 from app.models.enums import Role, SessionMode, SessionStatus
 from app.sessions.schemas import SessionOut
 from app.sessions.service import build_session_out
@@ -37,19 +38,22 @@ async def list_assignments(user: CurrentUser, session: SessionDep) -> list[Assig
     summaries = [assignment_summary(ctx) for ctx in contexts]
 
     if user.role is Role.STUDENT and contexts:
+        ids = [ctx.assignment.id for ctx in contexts]
         sessions = await session.scalars(
             select(LabSession).where(
-                LabSession.student_id == user.id,
-                LabSession.assignment_id.in_([ctx.assignment.id for ctx in contexts]),
+                LabSession.student_id == user.id, LabSession.assignment_id.in_(ids)
             )
         )
         by_assignment: dict[uuid.UUID, list[SessionStatus]] = defaultdict(list)
         for lab_session in sessions:
             by_assignment[lab_session.assignment_id].append(lab_session.status)
+        latest = await _latest_submissions(session, user.id, ids)
         for summary in summaries:
             statuses = by_assignment.get(summary.id, [])
             summary.my_progress = progress_status(statuses)
             summary.attempts_used = len(statuses)
+            if summary.id in latest:
+                summary.my_score = submission_score(latest[summary.id])
     return summaries
 
 
@@ -72,10 +76,39 @@ async def get_assignment(
                 .order_by(LabSession.attempt_no)
             )
         )
-        detail.my_sessions = [SessionBrief.model_validate(s) for s in mine]
+        submissions = {
+            sub.session_id: sub
+            for sub in await session.scalars(
+                select(Submission).where(Submission.session_id.in_([s.id for s in mine]))
+            )
+        }
+        detail.my_sessions = []
+        for lab_session in mine:
+            brief = SessionBrief.model_validate(lab_session)
+            if lab_session.id in submissions:
+                brief.submission_id = submissions[lab_session.id].id
+                brief.score = submission_score(submissions[lab_session.id])
+            detail.my_sessions.append(brief)
         detail.my_progress = progress_status([s.status for s in mine])
         detail.attempts_used = len(mine)
+        latest = await _latest_submissions(session, user.id, [ctx.assignment.id])
+        if ctx.assignment.id in latest:
+            detail.my_score = submission_score(latest[ctx.assignment.id])
     return detail
+
+
+async def _latest_submissions(
+    session: SessionDep, student_id: uuid.UUID, assignment_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, Submission]:
+    """Each assignment's latest submission by this student."""
+    latest: dict[uuid.UUID, Submission] = {}
+    for submission in await session.scalars(
+        select(Submission)
+        .where(Submission.student_id == student_id, Submission.assignment_id.in_(assignment_ids))
+        .order_by(Submission.submitted_at)
+    ):
+        latest[submission.assignment_id] = submission
+    return latest
 
 
 @router.post(

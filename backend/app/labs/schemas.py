@@ -55,6 +55,9 @@ class SessionBrief(BaseModel):
     status: SessionStatus
     started_at: datetime
     ended_at: datetime | None
+    submission_id: uuid.UUID | None = None
+    score: float | None = None
+    """Score of this attempt's submission, if submitted."""
 
 
 class AssignmentSummary(BaseModel):
@@ -73,6 +76,8 @@ class AssignmentSummary(BaseModel):
     """Students only."""
     attempts_used: int | None = None
     """Students only."""
+    my_score: float | None = None
+    """Students only: score of the latest submission."""
 
 
 class AssignmentDetail(AssignmentSummary):

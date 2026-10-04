@@ -171,6 +171,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{session_id}/submission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit
+         * @description Submit the student's answers: graded at once against their own variant.
+         *
+         *     The session ends (status ``graded``, or ``submitted`` if some task needs the
+         *     teacher), its live run stops and every open tab becomes read-only. Submitting
+         *     after the due date is allowed and marked as late.
+         */
+        post: operations["submit_api_sessions__session_id__submission_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/submissions/{submission_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Submission
+         * @description A graded submission: the student's own, or one the teacher's group made.
+         */
+        get: operations["get_submission_api_submissions__submission_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{session_id}": {
         parameters: {
             query?: never;
@@ -255,6 +299,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnswerOut */
+        AnswerOut: {
+            task: components["schemas"]["TaskPublic"];
+            /** Answer */
+            answer: number | string | null;
+            /** Is Correct */
+            is_correct: boolean | null;
+            /** Score */
+            score: number;
+            expected: components["schemas"]["ExpectedOut"] | null;
+            /** Feedback */
+            feedback: string | null;
+        };
         /** AssignmentDetail */
         AssignmentDetail: {
             /**
@@ -288,6 +345,8 @@ export interface components {
             my_progress?: ("not_started" | "in_progress" | "submitted" | "graded" | "abandoned") | null;
             /** Attempts Used */
             attempts_used?: number | null;
+            /** My Score */
+            my_score?: number | null;
             /**
              * My Sessions
              * @default []
@@ -339,6 +398,8 @@ export interface components {
             my_progress?: ("not_started" | "in_progress" | "submitted" | "graded" | "abandoned") | null;
             /** Attempts Used */
             attempts_used?: number | null;
+            /** My Score */
+            my_score?: number | null;
         };
         /** CourseBrief */
         CourseBrief: {
@@ -365,6 +426,17 @@ export interface components {
              * Format: date-time
              */
             saved_at: string;
+        };
+        /** ExpectedOut */
+        ExpectedOut: {
+            /** Value */
+            value?: number | null;
+            /** Tolerance */
+            tolerance?: number | null;
+            /** Tolerance Pct */
+            tolerance_pct?: number | null;
+            /** Choice */
+            choice?: number | null;
         };
         /** ExtensionsOut */
         ExtensionsOut: {
@@ -524,6 +596,10 @@ export interface components {
             started_at: string;
             /** Ended At */
             ended_at: string | null;
+            /** Submission Id */
+            submission_id?: string | null;
+            /** Score */
+            score?: number | null;
         };
         /**
          * SessionMode
@@ -569,6 +645,8 @@ export interface components {
             lab: components["schemas"]["LabDetail"];
             /** Runs */
             runs: components["schemas"]["RunBrief"][];
+            /** Submission Id */
+            submission_id: string | null;
         };
         /**
          * SessionStatus
@@ -621,11 +699,80 @@ export interface components {
             is_late: boolean;
             status: components["schemas"]["SubmissionStatus"];
         };
+        /** SubmissionOut */
+        SubmissionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Assignment Id
+             * Format: uuid
+             */
+            assignment_id: string;
+            /** Lab Title */
+            lab_title: string;
+            student: components["schemas"]["UserBrief"];
+            /** Attempt No */
+            attempt_no: number;
+            /** Attempts Used */
+            attempts_used: number;
+            /** Max Attempts */
+            max_attempts: number;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /** Is Late */
+            is_late: boolean;
+            status: components["schemas"]["SubmissionStatus"];
+            session_status: components["schemas"]["SessionStatus"];
+            /** Auto Score */
+            auto_score: number | null;
+            /** Final Score */
+            final_score: number | null;
+            /** Max Score */
+            max_score: number;
+            /** Conclusion Md */
+            conclusion_md: string | null;
+            /** Teacher Comment */
+            teacher_comment: string | null;
+            /** Expected Visible */
+            expected_visible: boolean;
+            /** Variant Params */
+            variant_params: {
+                [key: string]: number;
+            };
+            twin: components["schemas"]["TwinOut"];
+            /** Answers */
+            answers: components["schemas"]["AnswerOut"][];
+        };
         /**
          * SubmissionStatus
          * @enum {string}
          */
         SubmissionStatus: "auto_graded" | "ai_graded" | "reviewed" | "returned";
+        /** SubmitIn */
+        SubmitIn: {
+            /** Answers */
+            answers?: {
+                [key: string]: number | string | null;
+            } | null;
+            /** Conclusion Md */
+            conclusion_md?: string | null;
+        };
         /**
          * TaskPublic
          * @description A task as students see it: no answer expression, no correct choice.
@@ -1026,6 +1173,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssignmentSubmissionsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_api_sessions__session_id__submission_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SubmitIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionOut"];
+                };
+            };
+            /** @description The session was already submitted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_submission_api_submissions__submission_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmissionOut"];
                 };
             };
             /** @description Validation Error */

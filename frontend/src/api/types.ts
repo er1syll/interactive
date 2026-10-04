@@ -16,6 +16,9 @@ export type SessionOut = Schemas['SessionOut']
 export type TwinOut = Schemas['TwinOut']
 export type AssignmentSubmissions = Schemas['AssignmentSubmissionsOut']
 export type StudentRow = Schemas['StudentRow']
+export type SubmissionOut = Schemas['SubmissionOut']
+export type AnswerOut = Schemas['AnswerOut']
+export type SubmitIn = Schemas['SubmitIn']
 
 /** One entry of a twin's ``param_schema.properties`` (a small JSON Schema). */
 export interface ParamSpec {

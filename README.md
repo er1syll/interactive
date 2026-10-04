@@ -85,11 +85,14 @@ Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 w
 
 ## Run locally
 
-Current state: **MVP Step 7 done**: the live lab workspace. A student opens Lab 1 and runs
+Current state: **MVP Step 8 done**: the full student flow. A student opens Lab 1 and runs
 the pendulum on the server: 3D view (60 fps, with a 2D fallback), a scrolling live chart,
 controls generated from the parameter schema (damping changes live, other values on Reset),
 start/pause/resume/stop/reset, run results with CSV export, and tasks whose answers save as
-you type. Underneath: login, dashboards, the WebSocket stream, the core API and the seed data.
+you type. **Submit** grades the answers at once against the student's own variant; the
+results page shows the score and each task (correct values after the due date), and the
+teacher opens any submission from the group table. Underneath: login, dashboards, the
+WebSocket stream, the core API and the seed data.
 See the [MVP plan](docs/10_mvp_plan.md) for what comes next.
 
 Needs [Docker](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/) and Node.js 24 (npm).

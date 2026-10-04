@@ -59,6 +59,8 @@ class SessionOut(BaseModel):
     twin: TwinOut
     lab: LabDetail
     runs: list[RunBrief]
+    submission_id: uuid.UUID | None
+    """Set once the session is submitted: the results page."""
 
 
 class DraftIn(BaseModel):

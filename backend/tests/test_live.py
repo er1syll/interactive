@@ -382,6 +382,44 @@ def test_submitted_session_is_read_only(api, student):
         assert ws.receive_json()["code"] == "read_only"
 
 
+def test_submitting_stops_the_run_and_locks_every_tab(api, student):
+    tok, session = student
+    headers = {"Authorization": f"Bearer {tok}"}
+    url = f"/ws/sessions/{session['id']}"
+    with api.websocket_connect(url) as ws, api.websocket_connect(url) as second_tab:
+        auth(ws, tok)
+        auth(second_tab, tok)
+        ws.send_json({"type": "run.start"})
+        run_id = until(ws, "run.started")[0]["run_id"]
+        frames(ws, 3)
+
+        response = api.post(f"/api/sessions/{session['id']}/submission", headers=headers, json={})
+        assert response.status_code == 201, response.text
+
+        summary, _ = until(ws, "run.summary")
+        closed, _ = until(ws, "session.closed")
+        assert summary["run_id"] == run_id and summary["status"] == "stopped"
+        assert closed["status"] == "graded"
+        assert until(second_tab, "session.closed")[0]["status"] == "graded"
+        ws.send_json({"type": "run.start", "req": "late"})
+        error, _ = until(ws, "error")
+        assert (error["code"], error["req"]) == ("read_only", "late")
+
+    with api.websocket_connect(url) as ws:
+        hello = auth(ws, tok)
+        assert hello["can_control"] is False and hello["run"] is None
+    assert run_status(run_id) is RunStatus.STOPPED
+
+    async def stop_event(s):
+        return await s.scalar(
+            select(ControlEvent.payload).where(
+                ControlEvent.run_id == uuid.UUID(run_id), ControlEvent.kind == ControlKind.STOP
+            )
+        )
+
+    assert db(stop_event) == {"reason": "submitted"}
+
+
 def test_server_shutdown_saves_running_runs(student):
     tok, session = student
     with TestClient(app) as api, api.websocket_connect(f"/ws/sessions/{session['id']}") as ws:

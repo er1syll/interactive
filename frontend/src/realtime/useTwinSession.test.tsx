@@ -31,10 +31,10 @@ class FakeWebSocket {
 const SIGNALS = ['theta', 'omega', 'Ek', 'Ep', 'E'].map((name) => ({ name, unit: '', label: name }))
 const frame = (t: number, theta: number) => ({ t, v: { theta, omega: 0, Ek: 0, Ep: 1, E: 1 } })
 
-function mount(onRunFinished = vi.fn()) {
+function mount(onChanged = vi.fn()) {
   let feed: LiveFeed | null = null
   function Probe() {
-    feed = useTwinSession('session-1', onRunFinished).feed
+    feed = useTwinSession('session-1', onChanged).feed
     return null
   }
   render(<Probe />)
@@ -43,7 +43,7 @@ function mount(onRunFinished = vi.fn()) {
     ws.readyState = 1
     ws.onopen?.()
   })
-  return { ws, feed: () => feed!, onRunFinished }
+  return { ws, feed: () => feed!, onChanged }
 }
 
 describe('useTwinSession', () => {
@@ -75,7 +75,7 @@ describe('useTwinSession', () => {
   })
 
   it('follows a run: start, frames, live change, pause, summary', () => {
-    const { ws, feed, onRunFinished } = mount()
+    const { ws, feed, onChanged } = mount()
     ws.receive({ type: 'hello', signals: SIGNALS, can_control: true, live: [], locked: [], params: {}, run: null })
 
     ws.receive({ type: 'run.started', run_id: 'r2', params: { b: 0 }, t: 0 })
@@ -94,7 +94,20 @@ describe('useTwinSession', () => {
     ws.receive({ type: 'run.summary', run_id: 'r2', status: 'stopped', t: 0.1, metrics: {}, error: null })
     expect(useLiveStore.getState().run).toBeNull()
     expect(useLiveStore.getState().summary?.run_id).toBe('r2')
-    expect(onRunFinished).toHaveBeenCalledOnce()
+    expect(onChanged).toHaveBeenCalledOnce()
+  })
+
+  it('a submitted session becomes read-only in every tab', () => {
+    const { ws, feed, onChanged } = mount()
+    ws.receive({ type: 'hello', signals: SIGNALS, can_control: true, live: [], locked: [], params: {}, run: null })
+    ws.receive({ type: 'run.started', run_id: 'r3', params: {}, t: 0 })
+
+    ws.receive({ type: 'session.closed', status: 'graded' })
+
+    expect(useLiveStore.getState().hello?.can_control).toBe(false)
+    expect(useLiveStore.getState().run).toBeNull()
+    expect(feed().playback.running).toBe(false)
+    expect(onChanged).toHaveBeenCalledOnce()
   })
 
   it('a new run clears the previous run\'s frames', () => {

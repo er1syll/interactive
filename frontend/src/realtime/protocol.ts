@@ -73,6 +73,12 @@ export interface RunSummaryMessage {
   error: string | null
 }
 
+/** The session was submitted (in this or another tab): everything is read-only now. */
+export interface SessionClosedMessage {
+  type: 'session.closed'
+  status: 'submitted' | 'graded'
+}
+
 export interface AckMessage {
   type: 'ack'
   req: string | null
@@ -97,6 +103,7 @@ export type ServerMessage =
   | RunParamsMessage
   | RunStatusMessage
   | RunSummaryMessage
+  | SessionClosedMessage
   | AckMessage
   | ErrorMessage
   | PongMessage

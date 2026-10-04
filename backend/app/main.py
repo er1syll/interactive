@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from . import __version__, health
 from .assessment.router import router as assessment_router
+from .assessment.submissions import router as submissions_router
 from .auth.router import router as auth_router
 from .core.config import get_settings
 from .core.db import SessionLocal, engine
@@ -77,6 +78,7 @@ def create_app() -> FastAPI:
         users_router,
         assignments_router,
         assessment_router,
+        submissions_router,
         sessions_router,
         sessions_ws_router,
         runs_router,

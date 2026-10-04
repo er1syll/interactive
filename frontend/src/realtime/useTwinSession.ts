@@ -10,13 +10,15 @@ import { ControlError, sessionSocketUrl, TwinSocket } from './socket.ts'
 /**
  * Connect a workspace to /ws/sessions/{id}: frames go into the LiveFeed, run and
  * connection state into the live store. Returns the feed and a ``send`` function.
+ * ``onSessionChanged`` runs when the server-side session data changed (a run
+ * finished, the session was submitted), so the caller can refetch it.
  */
-export function useTwinSession(sessionId: string, onRunFinished: () => void) {
+export function useTwinSession(sessionId: string, onSessionChanged: () => void) {
   // One feed per mounted workspace (the workspace is keyed by session id).
   const [feed] = useState(() => new LiveFeed())
   const socketRef = useRef<TwinSocket | null>(null)
-  const finishedRef = useRef(onRunFinished)
-  finishedRef.current = onRunFinished
+  const changedRef = useRef(onSessionChanged)
+  changedRef.current = onSessionChanged
 
   useEffect(() => {
     resetLiveStore()
@@ -57,7 +59,12 @@ export function useTwinSession(sessionId: string, onRunFinished: () => void) {
         case 'run.summary':
           feed.playback.running = false
           set((s) => ({ summary: message, run: s.run?.id === message.run_id ? null : s.run }))
-          finishedRef.current()
+          changedRef.current()
+          break
+        case 'session.closed':
+          feed.playback.running = false
+          set((s) => ({ run: null, hello: s.hello ? { ...s.hello, can_control: false } : s.hello }))
+          changedRef.current()
           break
         case 'error':
           set({ notice: { code: message.code, message: message.message } })

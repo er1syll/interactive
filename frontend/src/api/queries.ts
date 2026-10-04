@@ -7,6 +7,7 @@ import type {
   AssignmentSummary,
   Health,
   SessionOut,
+  SubmissionOut,
 } from './types.ts'
 
 export const queryKeys = {
@@ -15,6 +16,7 @@ export const queryKeys = {
   assignment: (id: string) => ['assignments', id] as const,
   submissions: (id: string) => ['assignments', id, 'submissions'] as const,
   session: (id: string) => ['sessions', id] as const,
+  submission: (id: string) => ['submissions', id] as const,
 }
 
 export function useHealth() {
@@ -53,6 +55,13 @@ export function useSession(id: string | undefined) {
     queryKey: queryKeys.session(id ?? ''),
     queryFn: ({ signal }) => api<SessionOut>(`/api/sessions/${id}`, { signal }),
     enabled: Boolean(id),
+  })
+}
+
+export function useSubmission(id: string) {
+  return useQuery({
+    queryKey: queryKeys.submission(id),
+    queryFn: ({ signal }) => api<SubmissionOut>(`/api/submissions/${id}`, { signal }),
   })
 }
 

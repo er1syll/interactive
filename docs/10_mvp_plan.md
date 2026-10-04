@@ -209,7 +209,7 @@ Layout and components from [07 §4.1, §5](07_frontend.md):
 ### Step 8 — Submission + auto-grading + results (3–4 days)
 - `app/assessment/grading.py`:
   - build `env = variant params ∪ model.answers_env(params)`
-  - `numeric`: SymPy-evaluate `answer_expr` in `env`, then correct if `|a − e| ≤ tol% · |e|`
+  - `numeric`: evaluate `answer_expr` in `env` (safe AST evaluator), then correct if `|a − e| ≤ tol% · |e|`
   - `choice`: exact match
   - score = sum of points. Store `expected` next to the answer (for the teacher and the thesis)
 - `POST /api/sessions/{id}/submission` → instant per-task result. Session status `submitted`. Late flag.

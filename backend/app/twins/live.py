@@ -32,7 +32,7 @@ from twinlab_engine.runner import RunStatus as EngineStatus
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.models import ControlEvent, TwinRun
-from app.models.enums import ActorType, ControlKind, RunStatus
+from app.models.enums import ActorType, ControlKind, RunStatus, SessionStatus
 from app.sessions.protocol import (
     ControlMessage,
     PauseMessage,
@@ -135,6 +135,8 @@ class SessionHub:
         self._on_idle = on_idle
         self.subscribers: set[Subscriber] = set()
         self.run: ActiveRun | None = None
+        self.closed = False
+        """The session was submitted: no more control, by anyone."""
         self._lock = asyncio.Lock()
         self._timer_generation = 0
         self._timer_pending = False
@@ -143,6 +145,8 @@ class SessionHub:
     # --- connections ---------------------------------------------------------------
 
     def join(self, sub: Subscriber) -> None:
+        if self.closed:
+            sub.can_control = False
         self.subscribers.add(sub)
         if sub.is_owner:
             self._timer_generation += 1  # cancels a pending "stop after disconnect"
@@ -160,6 +164,17 @@ class SessionHub:
 
     def _owner_connected(self) -> bool:
         return any(s.is_owner for s in self.subscribers)
+
+    async def close(self, status: SessionStatus) -> None:
+        """The session was submitted: stop its run and make every tab read-only."""
+        self.closed = True
+        for sub in self.subscribers:
+            sub.can_control = False
+        async with self._lock:
+            if self.run is not None:
+                await self._finish(self.run, ControlKind.STOP, SYSTEM, {"reason": "submitted"})
+        self._broadcast({"type": "session.closed", "status": status.value})
+        self._maybe_idle()
 
     def _hello(self, sub: Subscriber) -> dict[str, Any]:
         return {
@@ -210,6 +225,8 @@ class SessionHub:
             return
         try:
             async with self._lock:
+                if self.closed:  # submitted while this message waited for the lock
+                    raise ControlError("read_only", "This session has been submitted")
                 await self._apply(msg, sub.actor)
         except ControlError as exc:
             sub.send(_error(exc.code, exc.message, msg.req))
@@ -300,9 +317,15 @@ class SessionHub:
             droppable=True,
         )
 
-    async def _finish(self, run: ActiveRun, kind: ControlKind, actor: Actor) -> None:
+    async def _finish(
+        self,
+        run: ActiveRun,
+        kind: ControlKind,
+        actor: Actor,
+        payload: dict[str, Any] | None = None,
+    ) -> None:
         """Log why the run ends, stop it and wait until ``_on_finish`` is done."""
-        await self._log(run, kind, actor, {})
+        await self._log(run, kind, actor, payload or {})
         run.stop_logged = True
         await self.engine.stop(run.id)
 
@@ -471,6 +494,12 @@ class LiveRegistry:
     def drop(self, hub: SessionHub) -> None:
         if self.hubs.get(hub.session_id) is hub:
             del self.hubs[hub.session_id]
+
+    async def close_session(self, session_id: uuid.UUID, status: SessionStatus) -> None:
+        """A session was submitted: stop its run, tell its tabs (if it has a hub)."""
+        hub = self.hubs.get(session_id)
+        if hub is not None:
+            await hub.close(status)
 
     @property
     def active_runs(self) -> int:

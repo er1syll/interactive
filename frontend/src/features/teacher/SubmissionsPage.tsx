@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 
 import { useAssignment, useSubmissions } from '../../api/queries.ts'
 import type { Progress, StudentRow } from '../../api/types.ts'
@@ -62,6 +62,9 @@ export function SubmissionsPage() {
               <th className="px-4 py-3 font-medium">{t('teacher.lastStarted')}</th>
               <th className="px-4 py-3 font-medium">{t('teacher.submitted')}</th>
               <th className="px-4 py-3 text-right font-medium">{t('teacher.score')}</th>
+              <th className="px-4 py-3">
+                <span className="sr-only">{t('teacher.open')}</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -94,6 +97,17 @@ export function SubmissionsPage() {
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     {points === null ? '—' : `${formatNumber(points, lng)} / ${formatNumber(max_score, lng)}`}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {row.submission && (
+                      <Link
+                        to={`/submissions/${row.submission.id}`}
+                        className="font-medium text-blue-700 hover:underline dark:text-blue-400"
+                        aria-label={`${t('teacher.open')}: ${row.student.full_name}`}
+                      >
+                        {t('teacher.open')} →
+                      </Link>
+                    )}
                   </td>
                 </tr>
               )

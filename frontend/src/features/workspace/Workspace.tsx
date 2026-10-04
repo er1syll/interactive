@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
 
 import { queryKeys } from '../../api/queries.ts'
 import type { SessionOut } from '../../api/types.ts'
@@ -38,6 +39,7 @@ function changes(values: Params, base: Params, locked: string[]): Params {
 export function Workspace({ session }: { session: SessionOut }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const userId = useAuthStore((s) => s.user?.id)
   const { feed, send } = useTwinSession(session.id, () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.session(session.id) })
@@ -171,7 +173,16 @@ export function Workspace({ session }: { session: SessionOut }) {
             <MetricsPanel summary={summary} runs={session.runs} />
           </Card>
           <Card>
-            <TaskPanel session={session} canEdit={isOwner && session.status === 'active'} />
+            <TaskPanel
+              session={session}
+              canEdit={isOwner && session.status === 'active'}
+              onSubmitted={(submission) => {
+                queryClient.setQueryData(queryKeys.submission(submission.id), submission)
+                void queryClient.invalidateQueries({ queryKey: queryKeys.session(session.id) })
+                void queryClient.invalidateQueries({ queryKey: queryKeys.assignments })
+                navigate(`/submissions/${submission.id}`)
+              }}
+            />
           </Card>
         </aside>
       </div>

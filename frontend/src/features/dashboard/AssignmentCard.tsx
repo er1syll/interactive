@@ -48,8 +48,15 @@ export function AssignmentCard({ assignment }: { assignment: AssignmentSummary }
           </dd>
         </div>
         <div>
-          <dt className="text-slate-500 dark:text-slate-400">{t('assignment.maxScore')}</dt>
-          <dd>{formatNumber(assignment.max_score, lng)}</dd>
+          <dt className="text-slate-500 dark:text-slate-400">
+            {assignment.my_score != null ? t('assignment.myScore') : t('assignment.maxScore')}
+          </dt>
+          <dd className="tabular-nums">
+            {assignment.my_score != null && (
+              <span className="font-semibold">{formatNumber(assignment.my_score, lng)} / </span>
+            )}
+            {formatNumber(assignment.max_score, lng)}
+          </dd>
         </div>
       </dl>
 
