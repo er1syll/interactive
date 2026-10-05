@@ -172,8 +172,10 @@ in the drawer). For real answers put your OpenAI key into `backend/.env` (gitign
 ```bash
 echo "OPENAI_API_KEY=<your key>" >> backend/.env
 ```
+Only `backend/.env` holds the key: `backend/.env.example` is committed, so never put it there.
 Optional: `OPENAI_MODEL` (default `gpt-5-mini`), `TUTOR_MESSAGES_PER_HOUR` (default 30); see
-`backend/.env.example`. Tests and E2E runs never call OpenAI.
+`backend/.env.example`. Tests and E2E runs never call OpenAI. With `gpt-5-mini` one question
+costs about 1.5–4k input and 300–500 output tokens (a fraction of a cent).
 
 **Try a live run without a UI** (backend running, e.g. via `dev.sh`):
 ```bash

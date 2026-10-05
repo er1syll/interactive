@@ -256,8 +256,11 @@ _Goal: the tutor from [06 §2](06_ai_modules.md), working in the Lab 1 workspace
 - **Later (needs course materials):** RAG over PDFs (`search_course_materials`, citations),
   `highlight_chart`, tutor-topic analytics, Redis-based limits.
 
-**Status (done):** backend, frontend and an E2E test (with the demo model). Verified with the fake
-model only; real OpenAI answers need `OPENAI_API_KEY` in `backend/.env`.
+**Status (done):** backend, frontend and an E2E test (with the demo model), then checked with the
+real `gpt-5-mini`: answers stream in ~4–8 s, use the live snapshot (run going, b = 0 → no damping),
+call `propose_parameters` (card "m: 1 → 2", applied after Reset), refuse to give or confirm a task's
+number in hints mode, and answer short messages in the course language. About 1.5–4k input and
+300–500 output tokens per question; a tool round reuses ~2k cached tokens.
 
 ## 5. MVP acceptance checklist (the demo script)
 

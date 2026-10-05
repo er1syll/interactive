@@ -56,6 +56,7 @@ def lab_context(
     description = (ctx.twin.description_md or "")[:MAX_TWIN_DESCRIPTION]
     return f"""<lab_context>
 Course: {ctx.course.title}
+Course language: {ctx.course.language.value}
 Lab: {ctx.lab.title}
 Tutor mode: {ctx.assignment.tutor_mode.value}
 
