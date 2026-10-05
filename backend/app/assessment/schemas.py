@@ -80,3 +80,5 @@ class SubmissionOut(BaseModel):
     variant_params: dict[str, float]
     twin: TwinOut
     answers: list[AnswerOut]
+    tutor_conversation_id: uuid.UUID | None
+    """The AI tutor chat of this attempt, if the student used it."""

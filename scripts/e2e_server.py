@@ -29,7 +29,13 @@ PASSWORD = os.environ.get("E2E_PASSWORD", "e2e-demo-password")
 PORT = int(os.environ.get("E2E_API_PORT", "8001"))
 
 # Environment variables win over backend/.env and backend/.env.seed.
-os.environ.update(DATABASE_URL=DATABASE_URL, SEED_PASSWORD=PASSWORD, APP_ENV="development")
+# LLM_PROVIDER=fake: E2E tests and demos never call the paid OpenAI API.
+os.environ.update(
+    DATABASE_URL=DATABASE_URL,
+    SEED_PASSWORD=PASSWORD,
+    APP_ENV="development",
+    LLM_PROVIDER=os.environ.get("E2E_LLM_PROVIDER", "fake"),
+)
 sys.path.insert(0, str(BACKEND_DIR))
 
 

@@ -18,10 +18,12 @@ from .auth.router import router as auth_router
 from .core.config import get_settings
 from .core.db import SessionLocal, engine
 from .labs.router import router as assignments_router
+from .llm import build_llm
 from .models import TwinRun
 from .models.enums import RunStatus
 from .sessions.router import router as sessions_router
 from .sessions.ws import router as sessions_ws_router
+from .tutor.router import router as tutor_router
 from .twins.engine_client import InProcessEngine
 from .twins.live import LiveRegistry
 from .twins.router import router as runs_router
@@ -72,6 +74,7 @@ def create_app() -> FastAPI:
         ),
         settings,
     )
+    app.state.llm = build_llm(settings)
     for router in (
         health.router,
         auth_router,
@@ -82,6 +85,7 @@ def create_app() -> FastAPI:
         sessions_router,
         sessions_ws_router,
         runs_router,
+        tutor_router,
     ):
         app.include_router(router)
     return app

@@ -108,7 +108,8 @@ export type ServerMessage =
   | ErrorMessage
   | PongMessage
 
+/** ``via: 'tutor'``: the student applied a value the AI tutor proposed (logged as such). */
 export type ClientMessage =
-  | { type: 'run.start' | 'run.reset'; params?: Params }
-  | { type: 'control.set'; params: Params }
+  | { type: 'run.start' | 'run.reset'; params?: Params; via?: 'tutor' }
+  | { type: 'control.set'; params: Params; via?: 'tutor' }
   | { type: 'run.pause' | 'run.resume' | 'run.stop' | 'ping' }

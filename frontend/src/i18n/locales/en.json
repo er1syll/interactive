@@ -58,7 +58,8 @@
     "noAttempts": "No attempts left for this assignment.",
     "notOpen": "This assignment is not open yet.",
     "noHardware": "Real bench mode is not available yet.",
-    "sessionClosed": "This attempt has already been submitted."
+    "sessionClosed": "This attempt has already been submitted.",
+    "tutorOff": "The AI tutor is off for this assignment."
   },
   "dashboard": {
     "title": "My labs",
@@ -250,6 +251,47 @@
     "backToGroup": "Back to the group",
     "allCorrect": "All answers are correct!",
     "openWorkspace": "Open the twin"
+  },
+  "tutor": {
+    "open": "AI tutor",
+    "title": "AI tutor",
+    "close": "Close the tutor",
+    "mode_hints": "hints mode",
+    "mode_full": "full explanations",
+    "mode_off": "off",
+    "demo": "demo mode",
+    "demoHint": "No AI is connected (no OpenAI key): a stub answers.",
+    "hintsNote": "The tutor gives hints and suggests experiments, but not the answers to the tasks.",
+    "sees": "The tutor sees",
+    "run_running": "a run is going",
+    "run_paused": "a run is paused",
+    "noRun": "no run right now",
+    "finishedRuns": "finished runs: {{count}}",
+    "empty": "Ask about the lab: how to measure something, what the chart shows, which experiment to try.",
+    "suggest1": "How do I measure the period accurately?",
+    "suggest2": "Why doesn't the period depend on the mass?",
+    "suggest3": "Suggest an experiment with damping",
+    "placeholder": "Ask about the lab…",
+    "send": "Send",
+    "thinking": "The tutor is thinking…",
+    "noAnswer": "No answer.",
+    "masked": "The tutor hid a number that matches a task answer (•••).",
+    "proposal": "Tutor's suggestion",
+    "apply": "Apply",
+    "dismiss": "Dismiss",
+    "applied": "Applied",
+    "afterReset": "New values apply after Reset.",
+    "rateUp": "Helpful answer",
+    "rateDown": "Not helpful",
+    "transcript": "AI tutor conversation",
+    "transcriptEmpty": "The student didn't use the tutor in this attempt.",
+    "flagged": "answer hidden",
+    "student": "Student",
+    "errors": {
+      "limit": "Too many questions. Try again in {{minutes}} min.",
+      "llm_unavailable": "The tutor is not available right now. Try again later.",
+      "refused": "The tutor can't help with that. Ask your teacher."
+    }
   },
   "teacher": {
     "assignmentsTitle": "Assignments",

@@ -15,7 +15,14 @@ from twinlab_engine import MODELS
 from app.core.deps import CurrentUser, SessionDep
 from app.labs.access import AssignmentContext, get_session_for, not_found, teaches
 from app.labs.schemas import TaskPublic
-from app.models import LabSession, LabVariant, Submission, SubmissionAnswer, User
+from app.models import (
+    LabSession,
+    LabVariant,
+    Submission,
+    SubmissionAnswer,
+    TutorConversation,
+    User,
+)
 from app.models.enums import SessionStatus, SubmissionStatus
 from app.sessions.schemas import DraftValue, TwinOut
 from app.twins.live import LiveRegistry
@@ -166,6 +173,9 @@ async def build_submission_out(
             LabSession.student_id == submission.student_id,
         )
     )
+    tutor_conversation_id = await session.scalar(
+        select(TutorConversation.id).where(TutorConversation.session_id == lab_session.id)
+    )
     # Students see the correct values only after the due date, so they can't pass
     # them to classmates who haven't submitted yet (each has a different variant,
     # but the method would leak).
@@ -212,4 +222,5 @@ async def build_submission_out(
         variant_params=variant.params,
         twin=TwinOut.model_validate(ctx.twin),
         answers=answers,
+        tutor_conversation_id=tutor_conversation_id,
     )

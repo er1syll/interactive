@@ -95,10 +95,12 @@ Run start/stop/control goes over **WebSocket** (section 3), not REST.
 ### AI tutor
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
-| POST | `/api/tutor/conversations` | S | `{session_id?, course_id}` → conversation |
-| GET | `/api/tutor/conversations/{id}/messages` | S (own), T | History |
-| POST | `/api/tutor/conversations/{id}/messages` | S | `{content}` → **SSE stream** (section 4) |
-| POST | `/api/tutor/messages/{id}/feedback` | S | `{rating: 1 \| -1, comment?}` |
+| POST | `/api/tutor/conversations` | S | `{session_id}` → the session's chat (201 new, 200 existing). 403 if the tutor is off |
+| GET | `/api/tutor/conversations/{id}` | S (own), T | `{id, session_id, tutor_mode, provider, guard_active, messages[]}`; messages carry `proposals`, `flagged`, `rating` |
+| POST | `/api/tutor/conversations/{id}/messages` | S | `{content}` (1–2000 chars) → **SSE stream** (section 4). 429 + `Retry-After` after 30 questions/hour |
+| PUT | `/api/tutor/messages/{id}/rating` | S | `{rating: 1 \| -1 \| null}` → 204 |
+
+`SubmissionOut.tutor_conversation_id` links the transcript from the teacher's submission view.
 
 ### Mastery & analytics
 | Method | Path | Role | Description |
@@ -217,7 +219,15 @@ data: {"name": "propose_parameters", "input": {"changes": {"Kd": 5}, "reason": "
 event: done
 data: {"usage": {"input": 5210, "cached": 4630, "output": 212}}
 ```
-`event: error` carries `{code: "rate_limited" | "llm_unavailable" | "refused", message}`.
+`event: error` carries `{code: "llm_unavailable" | "refused", message}` (the hourly limit is a
+plain `429` before the stream starts).
+
+**As implemented (Step 10):** `meta` = `{user_message_id, snapshot}` (the twin snapshot the tutor got);
+`token` = `{text}` (already passed through the answer-leak guard); `tool` = `{name:
+"propose_parameters", input: {changes, reason, live, needs_reset}}` (validated); `done` = `{message_id,
+stop: "end" | "max_tokens" | "refused" | "error", flagged, usage: {input, cached, output}}`. No
+`citation` events yet (they come with RAG). Applying a proposal sends `control.set` with
+`via: "tutor"` over the WebSocket; the control event stores it.
 
 ## 5. MQTT (devices ⇄ mqtt-bridge)
 

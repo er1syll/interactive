@@ -26,17 +26,23 @@ and a way to measure it, so Chapter 4 of the thesis has numbers rather than clai
 
 ### Model configuration
 
+Provider: **OpenAI** (decided at Step 10: the owner already has an OpenAI key). The adapter in
+`app/llm/` keeps the rest of the code provider-neutral, so switching back to another provider
+(e.g. Claude) is one new class.
+
 | Setting | Value |
 |---------|-------|
-| Provider SDK | Anthropic Python SDK (`anthropic`), async client |
-| Model | `claude-opus-5-5` (env `LLM_MODEL`, can be changed without code changes) |
-| Effort (`output_config.effort`) | tutor `low`–`medium` (tune on the eval set for latency); authoring `high`; grading `medium` |
+| Provider SDK | OpenAI Python SDK (`openai`), `AsyncOpenAI`, **Responses API** |
+| Model | `gpt-5-mini` (env `OPENAI_MODEL`, can be changed without code changes) |
+| Reasoning effort | `reasoning.effort`: tutor `low` (env `OPENAI_REASONING_EFFORT`, empty = not sent, for non-reasoning models) |
 | Streaming | Always for the tutor (SSE to the browser) |
-| Tools | `strict: true` on every tool, `tool_choice: auto`. The model can't be forced to call a tool, so the prompt says when to use each one |
-| Structured output | `output_config.format` (JSON Schema) / `client.messages.parse()` with Pydantic models, for authoring and grading |
-| Prompt caching | Stable prefix first (tools → system → lab context), with `cache_control` breakpoints. Check `usage.cache_read_input_tokens` > 0 |
-| Refusals | Check `stop_reason` before reading content. Enable server-side `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`). On `refusal` the UI shows a neutral "can't help with that, ask your teacher" message |
+| Tools | Function tools with `strict: true`. Strict mode needs every property required and no free-form objects, so `propose_parameters` takes a list of `{name, value}`. The tool loop runs server-side, max 4 rounds, chained with `previous_response_id` (keeps reasoning between rounds); the last round has `tool_choice: "none"` |
+| Structured output | `text.format` JSON Schema / `client.responses.parse()` with Pydantic models, for authoring and grading (later steps) |
+| Prompt caching | Automatic on OpenAI for identical prefixes: instructions → lab context first, `prompt_cache_key` per lab. `usage.input_tokens_details.cached_tokens` is logged per answer |
+| Abuse monitoring | `safety_identifier` = hash of the student id (no personal data) |
+| Refusals | `response.refusal.delta` ends the turn; the UI shows a neutral "can't help with that, ask your teacher" message |
 | Embeddings | Local `BAAI/bge-m3` (1024-dim, multilingual RU/KZ/EN) via HuggingFace TEI. No paid embedding API |
+| Without a key | `FakeLLM`: demo answers, so the whole flow works offline; tests and E2E always use it |
 
 ---
 
@@ -65,10 +71,13 @@ messages:
           metrics so far, last 5 control events </twin_snapshot>
 ```
 
-The twin snapshot changes every turn, so it goes **last**, as a mid-conversation `system`
-message. That way it doesn't break the cached prefix, and the model reads it as trusted
-operator data rather than student text. (If the provider is ever switched, the adapter
-folds the snapshot into the user message instead.)
+The twin snapshot changes every turn, so it goes **last**, as a `developer` message right before the
+question. That way it doesn't break the cached prefix, and the model reads it as trusted
+operator data rather than student text. The lab context is a `developer` message too.
+
+**Implemented in Step 10:** `get_run_metrics` and `propose_parameters`. `get_twin_state` is not needed
+as a tool because the snapshot comes with every question. `search_course_materials` (with citations)
+and `highlight_chart` come with the RAG step.
 
 ### 2.3 System prompt (outline)
 
@@ -130,10 +139,14 @@ calls go back in one message.
 
 ### 2.5 Answer-leak guard (hints mode)
 1. Expected values are never in the context.
-2. After the answer is generated, the server evaluates the current tasks' `answer_expr` for
-   the student's variant and scans the answer for any number within tolerance of an expected value.
-3. If one is found, the answer is regenerated once with an extra instruction. If it still
-   leaks, the number is masked and the message is `flagged` for the teacher.
+2. The server evaluates the tasks' `answer_expr` for the student's variant and checks every number
+   in the answer against them, with each task's tolerance.
+3. **As implemented (Step 10):** the check runs on the stream (text is passed on word by word, so
+   a number split across chunks is checked whole). A matching number is replaced with `•••` before
+   it leaves the server and the message is `flagged` for the teacher. Single digits ("2 раза",
+   "2π") and the student's own parameter values are allowed. The guard is on in hints mode until
+   the due date (after it, the results page shows the answers anyway).
+   Regenerating the answer (the original plan) would break streaming, so it was dropped.
 
 ### 2.6 Limits and logging
 - 30 messages / student / hour, 4k output tokens / message (Redis counter).

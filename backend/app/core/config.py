@@ -38,6 +38,19 @@ class Settings(BaseSettings):
     seed_password: str | None = None
     """Shared password of demo users created by ``python -m app.seed``."""
 
+    # AI tutor (docs/06_ai_modules.md §2)
+    llm_provider: Literal["auto", "openai", "fake"] = "auto"
+    """auto: OpenAI when OPENAI_API_KEY is set, otherwise the offline demo model."""
+    openai_api_key: str = ""
+    openai_model: str = "gpt-5-mini"
+    openai_reasoning_effort: Literal["", "minimal", "low", "medium", "high"] = "low"
+    """Sent only if not empty (reasoning models such as gpt-5*)."""
+    tutor_messages_per_hour: int = 30
+    """Questions one student may ask the tutor per hour."""
+    tutor_max_output_tokens: int = 4000
+    tutor_history_messages: int = 20
+    """Previous messages of the conversation sent with each question."""
+
     @model_validator(mode="after")
     def _real_secret_in_production(self) -> Settings:
         if self.app_env == "production" and (
@@ -45,6 +58,12 @@ class Settings(BaseSettings):
         ):
             raise ValueError("JWT_SECRET must be a random string of 32+ characters in production")
         return self
+
+    @property
+    def llm_backend(self) -> Literal["openai", "fake"]:
+        if self.llm_provider == "auto":
+            return "openai" if self.openai_api_key else "fake"
+        return self.llm_provider
 
 
 @lru_cache

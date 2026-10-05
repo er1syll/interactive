@@ -6,6 +6,7 @@ second, but each one covers 0.33 s of simulation, so a 15 s experiment takes 1.5
 
 import asyncio
 import itertools
+import json
 import time
 import uuid
 
@@ -451,3 +452,42 @@ def test_runs_left_running_by_a_crash_are_marked_failed_on_startup(student):
     with TestClient(app):
         pass
     assert run_status(run_id) is RunStatus.FAILED
+
+
+def test_tutor_sees_the_running_twin_and_applied_proposals_are_logged(api, student):
+    tok, session = student
+    headers = {"Authorization": f"Bearer {tok}"}
+    with api.websocket_connect(f"/ws/sessions/{session['id']}") as ws:
+        auth(ws, tok)
+        ws.send_json({"type": "run.start"})
+        run_id = until(ws, "run.started")[0]["run_id"]
+        frames(ws, 5)
+
+        chat = api.post(
+            "/api/tutor/conversations", headers=headers, json={"session_id": session["id"]}
+        ).json()
+        response = api.post(
+            f"/api/tutor/conversations/{chat['id']}/messages",
+            headers=headers,
+            json={"content": "Предложи опыт с затуханием"},
+        )
+        meta = json.loads(response.text.split("\n\n")[0].split("data: ", 1)[1])
+        current = meta["snapshot"]["current_run"]
+        assert current["status"] == "running" and current["t_s"] > 0
+        assert set(current["values"]) == {"theta", "omega", "Ek", "Ep", "E"}
+        assert "event: tool" in response.text  # the demo model proposes b = 0.05
+
+        # The student presses Apply on the card: a normal control.set, marked as from the tutor.
+        ws.send_json({"type": "control.set", "params": {"b": 0.05}, "via": "tutor"})
+        assert until(ws, "run.params")[0]["changed"] == {"b": 0.05}
+
+    async def payloads(s):
+        rows = await s.scalars(
+            select(ControlEvent.payload).where(
+                ControlEvent.run_id == uuid.UUID(run_id),
+                ControlEvent.kind == ControlKind.SET_PARAM,
+            )
+        )
+        return list(rows)
+
+    assert db(payloads) == [{"params": {"b": 0.05}, "via": "tutor"}]

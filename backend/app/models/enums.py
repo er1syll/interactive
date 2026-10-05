@@ -22,6 +22,7 @@ __all__ = [
     "TaskType",
     "TelemetrySource",
     "TutorMode",
+    "TutorRole",
     "pg_enum",
 ]
 
@@ -56,6 +57,12 @@ class TutorMode(StrEnum):
     OFF = "off"
     HINTS = "hints"
     FULL = "full"
+
+
+class TutorRole(StrEnum):
+    USER = "user"
+    ASSISTANT = "assistant"
+    TOOL = "tool"
 
 
 class SessionMode(StrEnum):

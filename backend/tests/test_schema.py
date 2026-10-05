@@ -22,6 +22,7 @@ MVP_TABLES = {
     "submissions",
     "submission_answers",
 }
+TUTOR_TABLES = {"tutor_conversations", "tutor_messages"}
 
 
 async def test_all_mvp_tables_exist():
@@ -30,8 +31,8 @@ async def test_all_mvp_tables_exist():
             text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
         )
         tables = {name for (name,) in rows}
-    assert MVP_TABLES <= tables
-    assert {t.name for t in Base.metadata.sorted_tables} == MVP_TABLES
+    assert MVP_TABLES | TUTOR_TABLES <= tables
+    assert {t.name for t in Base.metadata.sorted_tables} == MVP_TABLES | TUTOR_TABLES
 
 
 async def test_telemetry_is_a_hypertable():

@@ -17,6 +17,8 @@ os.environ["APP_ENV"] = "test"
 # Live runs: 10x faster simulation and a short disconnect grace, so tests take seconds.
 os.environ["ENGINE_TIME_SCALE"] = "10"
 os.environ["WS_DISCONNECT_GRACE_S"] = "0.5"
+# Never call a paid LLM from tests, even if backend/.env has an API key.
+os.environ["LLM_PROVIDER"] = "fake"
 
 import asyncpg  # noqa: E402
 import httpx  # noqa: E402
@@ -96,24 +98,27 @@ async def _reset_activity() -> None:
 
     from app.auth.router import login_limiter
     from app.core.db import SessionLocal
+    from app.tutor.router import tutor_limiter
 
     async with SessionLocal() as session:
         await session.execute(
             text(
-                "TRUNCATE submission_answers, submissions, control_events, telemetry, "
+                "TRUNCATE tutor_messages, tutor_conversations, submission_answers, submissions, "
+                "control_events, telemetry, "
                 "twin_runs, lab_sessions, lab_variants"
             )
         )
         await session.execute(
             text(
                 "UPDATE assignments SET opens_at = now() - interval '1 day', "
-                "due_at = now() + interval '30 days', max_attempts = 3"
+                "due_at = now() + interval '30 days', max_attempts = 3, tutor_mode = 'hints'"
             )
         )
         await session.execute(text("DELETE FROM users WHERE email NOT LIKE '%@example.com'"))
         await session.execute(text("UPDATE users SET is_active = true"))
         await session.commit()
     login_limiter.reset()
+    tutor_limiter.reset()
 
 
 @pytest.fixture

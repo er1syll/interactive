@@ -12,6 +12,7 @@ import { Card, Loading, Notice, Spinner } from '../../components/ui/Feedback.tsx
 import { errorMessage } from '../../lib/errors.ts'
 import { formatDateTime, formatNumber } from '../../lib/format.ts'
 import { useAuthStore } from '../../stores/authStore.ts'
+import { TutorTranscript } from '../tutor/TutorTranscript.tsx'
 
 function score(s: SubmissionOut): number | null {
   return s.final_score ?? s.auto_score ?? null
@@ -174,6 +175,7 @@ export function ResultsPage() {
               {start.error && <Notice tone="error">{errorMessage(start.error, t)}</Notice>}
             </Card>
           )}
+          {!isStudent && <TutorTranscript conversationId={submission.tutor_conversation_id} />}
         </aside>
       </div>
     </>

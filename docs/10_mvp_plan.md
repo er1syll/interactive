@@ -43,6 +43,7 @@ Everything else (AI, DC motor, thermal bench, MQTT, BKT, analytics) is built on 
 | 3D | React Three Fiber + drei | Matches [07](07_frontend.md) |
 | Chart | uPlot | Matches [07](07_frontend.md) |
 | API types on frontend | `openapi-typescript` from FastAPI `/openapi.json` | No hand-written types |
+| LLM provider (Step 10) | **OpenAI** Responses API, `gpt-5-mini` (env `OPENAI_MODEL`), behind `app/llm/` | The owner already has an OpenAI key (used in kz_quiz). The adapter keeps a provider switch cheap |
 
 ## 4. Steps
 
@@ -232,6 +233,31 @@ scratch in a separate compose project (`-p`, own volumes and ports) and passed t
 tests. Load check: 20 and 50 concurrent runs hold 30 frames/s ([11_load_check.md](11_load_check.md));
 it found a memory spike on mass login (parallel argon2), now capped. `npm run e2e:demo`
 records the flow as video, the base for the M3 demo. The VPS deploy is still optional.
+
+### Step 10 — AI tutor v1 (first step after the MVP)
+_Goal: the tutor from [06 §2](06_ai_modules.md), working in the Lab 1 workspace, measurable for Chapter 4._
+- `app/llm/`: one adapter. `OpenAILLM` (Responses API, streaming, server-side tool loop chained with
+  `previous_response_id`, `prompt_cache_key`, hashed `safety_identifier`, token logging, refusal and
+  error handling) and `FakeLLM` (scripted for tests; demo answers when no key is set).
+  `LLM_PROVIDER=auto` uses OpenAI only when `OPENAI_API_KEY` is set. Tests and E2E always use the fake.
+- `app/tutor/`: lab context (task prompts, never answers; parameter schema; the variant), a live twin
+  snapshot per question (from the `SessionHub`: run status, t, values; last finished run's metrics;
+  recent actions), sent as `developer` messages so student text can't pose as server data.
+- Tools: `get_run_metrics`, `propose_parameters` (validated against the schema and the locked list;
+  the student applies it with one click, logged as `via: "tutor"`).
+- Answer-leak guard (hints mode, before the due date): numbers within tolerance of the student's own
+  expected values are masked while streaming (`•••`) and the answer is flagged for the teacher.
+  Deviation from 06 §2.5: masking instead of regenerating, so the answer can stream.
+- Limits and logging: 30 questions per student per hour; every answer stores model, tokens (incl.
+  cached), tool calls, the twin snapshot, the flag and the student's 👍/👎 (migration `0003`).
+- Frontend: tutor drawer in the workspace (context line, streamed Markdown + LaTeX, proposal cards,
+  rating, hints and demo badges, remembers open state); the teacher reads the transcript on the
+  submission page.
+- **Later (needs course materials):** RAG over PDFs (`search_course_materials`, citations),
+  `highlight_chart`, tutor-topic analytics, Redis-based limits.
+
+**Status (done):** backend, frontend and an E2E test (with the demo model). Verified with the fake
+model only; real OpenAI answers need `OPENAI_API_KEY` in `backend/.env`.
 
 ## 5. MVP acceptance checklist (the demo script)
 

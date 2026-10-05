@@ -72,7 +72,7 @@ flowchart LR
         EMU[Device emulator<br/>Python]
     end
 
-    LLM[[LLM API<br/>Claude]]
+    LLM[[LLM API<br/>OpenAI]]
 
     UI --> CAD --> API
     WSC <--> CAD
@@ -111,7 +111,7 @@ backend/app/
 ├── mastery/       BKT update, recommendations
 ├── analytics/     teacher dashboards (SQL views / materialized views)
 ├── devices/       devices, reservations, calibration jobs
-└── llm/           provider adapter (Claude default), prompt templates, usage logging
+└── llm/           provider adapter (OpenAI default), prompt templates, usage logging
 
 engine/            twin-engine process
 ├── models/        base.py (TwinModel), pendulum.py, dc_motor.py, thermal.py
@@ -290,7 +290,7 @@ sequenceDiagram
     participant RD as Redis
     participant EMB as embeddings
     participant DB as Postgres + pgvector
-    participant LLM as Claude API
+    participant LLM as LLM API (OpenAI)
 
     S->>FE: "Why does my motor overshoot so much?"
     FE->>API: POST /api/tutor/conversations/{cid}/messages (SSE)
@@ -318,7 +318,7 @@ sequenceDiagram
     participant API as FastAPI
     participant Q as Redis (arq)
     participant W as ai-worker
-    participant LLM as Claude API
+    participant LLM as LLM API (OpenAI)
     participant DB as Postgres
     actor T as Teacher
 

@@ -96,3 +96,32 @@ test.describe.serial('Lab 1, end to end', () => {
     await demoPause(page, 3000)
   })
 })
+
+test('student: asks the AI tutor and applies its suggested experiment', async ({ page }) => {
+  // The E2E server always uses the offline demo model: no paid API calls.
+  await login(page, 'student2@example.com')
+  const card = page.getByRole('article').filter({ hasText: 'Период математического маятника' })
+  await card.getByRole('link', { name: 'Начать' }).click()
+  await page.getByRole('button', { name: 'Начать работу' }).click()
+  await expect(page.getByText('подключено')).toBeVisible()
+  await page.getByRole('button', { name: /Старт/ }).click()
+  await expect(page.getByText('идёт опыт')).toBeVisible()
+
+  await page.getByRole('button', { name: 'ИИ-тьютор' }).click()
+  const tutor = page.getByRole('dialog', { name: 'ИИ-тьютор' })
+  await expect(tutor.getByText('Тьютор видит: опыт идёт')).toBeVisible()
+  await demoPause(page)
+  await tutor.getByRole('button', { name: 'Предложи опыт с затуханием' }).click()
+
+  await expect(tutor.getByText(/Подсказка: измерьте время нескольких полных колебаний/)).toBeVisible()
+  await expect(tutor.getByText('Предложение тьютора')).toBeVisible()
+  await expect(tutor.getByText('b: 0 → 0,05')).toBeVisible()
+  await demoPause(page, 2000)
+  await tutor.getByRole('button', { name: 'Применить' }).click()
+
+  await expect(tutor.getByText('Применено')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Коэффициент затухания b' })).toHaveValue('0,05')
+  await tutor.getByRole('button', { name: 'Полезный ответ', exact: true }).click()
+  await expect(tutor.getByRole('button', { name: 'Полезный ответ', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await demoPause(page, 2500)
+})

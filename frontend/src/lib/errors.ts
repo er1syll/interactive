@@ -8,6 +8,7 @@ const KNOWN_DETAILS: Record<string, string> = {
   'This assignment is not open yet': 'errors.notOpen',
   'Hardware mode is not available yet': 'errors.noHardware',
   'This session is no longer active': 'errors.sessionClosed',
+  'The tutor is off for this assignment': 'errors.tutorOff',
   'Wrong email or password': 'login.wrong',
 }
 

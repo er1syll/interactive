@@ -103,6 +103,13 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   return (response.status === 204 ? undefined : await response.json().catch(() => null)) as T
 }
 
+/** Open a streamed response (Server-Sent Events); throws ApiError if it isn't 2xx. */
+export async function openStream(path: string, options: RequestOptions = {}): Promise<Response> {
+  const response = await request(path, options, 'text/event-stream')
+  if (!response.ok) throw await failure(response)
+  return response
+}
+
 /** Download a file the API serves (e.g. a run's telemetry CSV). */
 export async function downloadFile(path: string, filename: string): Promise<void> {
   const response = await request(path, {}, '*/*')

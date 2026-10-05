@@ -26,20 +26,27 @@ class AuthMessage(_Message):
     token: str = Field(max_length=4096)
 
 
+Via = Literal["tutor"] | None
+"""Set when the student applies a value the AI tutor proposed (logged with the action)."""
+
+
 class StartMessage(_Message):
     type: Literal["run.start"]
     params: Params = Field(default_factory=dict)
     """Changes to the variant's values for this run (locked parameters can't change)."""
+    via: Via = None
 
 
 class ResetMessage(_Message):
     type: Literal["run.reset"]
     params: Params = Field(default_factory=dict)
+    via: Via = None
 
 
 class ControlMessage(_Message):
     type: Literal["control.set"]
     params: Params = Field(min_length=1)
+    via: Via = None
 
 
 class PauseMessage(_Message):

@@ -514,7 +514,7 @@ erDiagram
 
 **`submissions.ai_feedback`**:
 ```json
-{"criteria": [{"id": "c1", "score": 2, "comment": "…"}], "summary": "…", "model": "claude-opus-5-5"}
+{"criteria": [{"id": "c1", "score": 2, "comment": "…"}], "summary": "…", "model": "gpt-5-mini"}
 ```
 
 ## 5. Data volume estimate (pilot)
@@ -532,7 +532,9 @@ erDiagram
 **Implemented so far** (MVP Step 3): migration `0001` enables the extensions, `0002` creates the 16
 MVP tables (no `skills`, `devices`, `calibrations`, `anomalies`, `skill_mastery`, AI tables yet, and
 no `skill_id` / `device_id` columns until those tables exist). CI runs `alembic check` so the models
-and migrations can't drift apart.
+and migrations can't drift apart. `0003` (Step 10) adds `tutor_conversations` (one per lab session,
+`session_id` unique) and `tutor_messages`, with an extra `rating smallint` (−1 / 1) for the
+students' thumbs, used in the tutor evaluation.
 
 Alembic, one migration per feature. The first migration enables the extensions:
 ```sql

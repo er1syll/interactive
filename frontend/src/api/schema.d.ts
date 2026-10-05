@@ -295,6 +295,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tutor/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Conversation
+         * @description The tutor chat of a lab session (created on first use).
+         */
+        post: operations["open_conversation_api_tutor_conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tutor/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Conversation
+         * @description History, for the student and for their teacher (who sees flagged answers too).
+         */
+        get: operations["get_conversation_api_tutor_conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tutor/messages/{message_id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rate Message */
+        put: operations["rate_message_api_tutor_messages__message_id__rating_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tutor/conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask
+         * @description Ask the tutor. Events: ``meta``, ``token``, ``tool``, ``error``, ``done``.
+         */
+        post: operations["ask_api_tutor_conversations__conversation_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -311,6 +388,11 @@ export interface components {
             expected: components["schemas"]["ExpectedOut"] | null;
             /** Feedback */
             feedback: string | null;
+        };
+        /** AskIn */
+        AskIn: {
+            /** Content */
+            content: string;
         };
         /** AssignmentDetail */
         AssignmentDetail: {
@@ -400,6 +482,23 @@ export interface components {
             attempts_used?: number | null;
             /** My Score */
             my_score?: number | null;
+        };
+        /** ConversationOut */
+        ConversationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Session Id */
+            session_id: string | null;
+            tutor_mode: components["schemas"]["TutorMode"];
+            /** Provider */
+            provider: string;
+            /** Guard Active */
+            guard_active: boolean;
+            /** Messages */
+            messages: components["schemas"]["TutorMessageOut"][];
         };
         /** CourseBrief */
         CourseBrief: {
@@ -548,6 +647,32 @@ export interface components {
             locale: components["schemas"]["Locale"];
             /** Groups */
             groups: components["schemas"]["GroupOut"][];
+        };
+        /** OpenConversationIn */
+        OpenConversationIn: {
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+        };
+        /** ProposalOut */
+        ProposalOut: {
+            /** Changes */
+            changes: {
+                [key: string]: number;
+            };
+            /** Reason */
+            reason: string;
+            /** Live */
+            live: string[];
+            /** Needs Reset */
+            needs_reset: string[];
+        };
+        /** RatingIn */
+        RatingIn: {
+            /** Rating */
+            rating: (-1 | 1) | null;
         };
         /**
          * Role
@@ -758,6 +883,8 @@ export interface components {
             twin: components["schemas"]["TwinOut"];
             /** Answers */
             answers: components["schemas"]["AnswerOut"][];
+            /** Tutor Conversation Id */
+            tutor_conversation_id: string | null;
         };
         /**
          * SubmissionStatus
@@ -832,11 +959,35 @@ export interface components {
             expires_in: number;
             user: components["schemas"]["MeOut"];
         };
+        /** TutorMessageOut */
+        TutorMessageOut: {
+            /** Id */
+            id: number;
+            role: components["schemas"]["TutorRole"];
+            /** Content */
+            content: string;
+            /** Proposals */
+            proposals: components["schemas"]["ProposalOut"][];
+            /** Flagged */
+            flagged: boolean;
+            /** Rating */
+            rating: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /**
          * TutorMode
          * @enum {string}
          */
         TutorMode: "off" | "hints" | "full";
+        /**
+         * TutorRole
+         * @enum {string}
+         */
+        TutorRole: "user" | "assistant" | "tool";
         /** TwinOut */
         TwinOut: {
             /** Key */
@@ -1389,6 +1540,159 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    open_conversation_api_tutor_conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenConversationIn"];
+            };
+        };
+        responses: {
+            /** @description The session's chat already existed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_conversation_api_tutor_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rate_message_api_tutor_messages__message_id__rating_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_api_tutor_conversations__conversation_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskIn"];
+            };
+        };
+        responses: {
+            /** @description The answer, streamed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            /** @description Not the student's chat, or the tutor is off */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many questions this hour */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

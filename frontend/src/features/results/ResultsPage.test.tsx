@@ -44,6 +44,7 @@ function submission(expectedVisible: boolean): SubmissionOut {
     expected_visible: expectedVisible,
     variant_params: { L: 1.1, theta0: 8 },
     twin: PENDULUM,
+    tutor_conversation_id: null,
     answers: [
       {
         task: task('t1', 1, 'numeric', 3),

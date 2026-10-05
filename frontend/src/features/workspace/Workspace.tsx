@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 
 import { queryKeys } from '../../api/queries.ts'
-import type { SessionOut } from '../../api/types.ts'
+import type { Proposal, SessionOut } from '../../api/types.ts'
 import { Card, Notice } from '../../components/ui/Feedback.tsx'
 import { errorMessage } from '../../lib/errors.ts'
 import { createKeyedThrottle } from '../../lib/throttle.ts'
@@ -15,6 +15,7 @@ import { ControlError } from '../../realtime/socket.ts'
 import { useTwinSession } from '../../realtime/useTwinSession.ts'
 import { useAuthStore } from '../../stores/authStore.ts'
 import { useLiveStore } from '../../stores/liveStore.ts'
+import { TutorDrawer } from '../tutor/TutorDrawer.tsx'
 import { LiveChart } from './LiveChart.tsx'
 import { MetricsPanel } from './MetricsPanel.tsx'
 import { ParamControls } from './ParamControls.tsx'
@@ -82,6 +83,15 @@ export function Workspace({ session }: { session: SessionOut }) {
   function onParamChange(name: string, value: number) {
     setDraft((current) => ({ ...current, [name]: value }))
     if (run && live.includes(name)) sendLive(name, value)
+  }
+
+  /** A tutor proposal the student accepted: live values apply now, others with Reset. */
+  function applyProposal(proposal: Proposal) {
+    setDraft((current) => ({ ...current, ...proposal.changes }))
+    const now = Object.fromEntries(Object.entries(proposal.changes).filter(([name]) => live.includes(name)))
+    if (run && Object.keys(now).length) {
+      send({ type: 'control.set', params: now, via: 'tutor' }).catch(setError)
+    }
   }
 
   async function act(action: () => Promise<void>) {
@@ -186,6 +196,15 @@ export function Workspace({ session }: { session: SessionOut }) {
           </Card>
         </aside>
       </div>
+      {isOwner && session.tutor_mode !== 'off' && (
+        <TutorDrawer
+          session={session}
+          run={run}
+          params={draft}
+          canApply={canControl}
+          onApply={applyProposal}
+        />
+      )}
     </LiveFeedContext.Provider>
   )
 }

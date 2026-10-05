@@ -86,8 +86,9 @@ Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 w
 
 ## Run locally
 
-Current state: **MVP done (Steps 0–9)**: the full student and teacher flow, covered by
-end-to-end browser tests and a load check. A student opens Lab 1 and runs
+Current state: **MVP done (Steps 0–9) + Step 10, the AI tutor**: the full student and teacher
+flow, covered by end-to-end browser tests and a load check, plus an AI tutor in the workspace
+that sees the live twin, gives hints (not answers) and proposes experiments. A student opens Lab 1 and runs
 the pendulum on the server: 3D view (60 fps, with a 2D fallback), a scrolling live chart,
 controls generated from the parameter schema (damping changes live, other values on Reset),
 start/pause/resume/stop/reset, run results with CSV export, and tasks whose answers save as
@@ -166,6 +167,14 @@ CI runs the same checks, including the E2E tests, on every push (`.github/workfl
 **Load check**: N students running the twin at once; see [docs/11_load_check.md](docs/11_load_check.md)
 for the commands and the numbers (20 and 50 concurrent runs hold 30 frames/s).
 
+**AI tutor.** Without a key the tutor runs in demo mode (a free offline stub, marked "демо-режим"
+in the drawer). For real answers put your OpenAI key into `backend/.env` (gitignored) and restart:
+```bash
+echo "OPENAI_API_KEY=<your key>" >> backend/.env
+```
+Optional: `OPENAI_MODEL` (default `gpt-5-mini`), `TUTOR_MESSAGES_PER_HOUR` (default 30); see
+`backend/.env.example`. Tests and E2E runs never call OpenAI.
+
 **Try a live run without a UI** (backend running, e.g. via `dev.sh`):
 ```bash
 cd backend && uv run python ../scripts/ws_client.py --seconds 10 --damping 0.05
@@ -193,7 +202,7 @@ Set `LANG = "en"` in the first code cell for English figure labels (default is R
 | Simulation | NumPy / SciPy (RK4 / `solve_ivp`) in an asyncio twin engine |
 | Database | PostgreSQL 16 + **TimescaleDB** (telemetry) + **pgvector** (RAG embeddings) |
 | Messaging | Redis (pub/sub + job queue via `arq`), Eclipse Mosquitto (MQTT for devices) |
-| AI | Claude API (`claude-opus-5-5`) behind a provider adapter; local `bge-m3` embeddings; scikit-learn |
+| AI | OpenAI Responses API (`gpt-5-mini`) behind a provider adapter (`app/llm/`); local `bge-m3` embeddings (planned); scikit-learn |
 | Hardware | ESP32 + DS18B20 + PTC heater + fan (thermal bench), MicroPython/Arduino firmware |
 | Infra | Docker Compose, Caddy (HTTPS), GitHub Actions CI |
 

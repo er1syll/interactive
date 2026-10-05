@@ -187,10 +187,11 @@ class SessionHub:
             "params": self.variant_params,
             "locked": self.locked,
             "live": sorted(self.model_cls.live_params()),
-            "run": self._run_info(),
+            "run": self.run_info(),
         }
 
-    def _run_info(self) -> dict[str, Any] | None:
+    def run_info(self) -> dict[str, Any] | None:
+        """The active run as clients see it (also the tutor's live view of the twin)."""
         run = self.run
         if run is None:
             return None
@@ -244,20 +245,22 @@ class SessionHub:
         actor: Actor,
     ) -> None:
         match msg:
-            case StartMessage(params=overrides):
+            case StartMessage(params=overrides, via=via):
                 if self.run is not None:
                     raise ControlError("run_active", "A run is already going: stop or reset it")
                 await self._begin(
-                    start_params(self.model_cls, self.variant_params, self.locked, overrides), actor
+                    start_params(self.model_cls, self.variant_params, self.locked, overrides),
+                    actor,
+                    via,
                 )
-            case ResetMessage(params=overrides):
+            case ResetMessage(params=overrides, via=via):
                 base = self.run.params if self.run else self.variant_params
                 params = start_params(self.model_cls, base, self.locked, overrides)
                 if self.run is not None:
                     await self._finish(self.run, ControlKind.RESET, actor)
-                await self._begin(params, actor)
-            case ControlMessage(params=updates):
-                await self._set_params(self._require_run(), updates, actor)
+                await self._begin(params, actor, via)
+            case ControlMessage(params=updates, via=via):
+                await self._set_params(self._require_run(), updates, actor, via)
             case PauseMessage():
                 await self._pause(actor)
             case ResumeMessage():
@@ -272,7 +275,7 @@ class SessionHub:
 
     # --- run lifecycle -----------------------------------------------------------
 
-    async def _begin(self, params: dict[str, float], actor: Actor) -> None:
+    async def _begin(self, params: dict[str, float], actor: Actor, via: str | None = None) -> None:
         run_id = uuid.uuid4()
         started_at = datetime.now(UTC)
         async with SessionLocal() as db:
@@ -287,7 +290,8 @@ class SessionHub:
                 )
             )
             await db.flush()  # the run row must exist before its first event
-            db.add(self._event(run_id, ControlKind.START, actor, {"params": params}, 0.0))
+            payload: dict[str, Any] = {"params": params} | ({"via": via} if via else {})
+            db.add(self._event(run_id, ControlKind.START, actor, payload, 0.0))
             await db.commit()
 
         recorder = self._recorder_factory(
@@ -358,11 +362,14 @@ class SessionHub:
             log.warning("run %s failed: %s", run.id, result.error)
         self._maybe_idle()
 
-    async def _set_params(self, run: ActiveRun, updates: dict[str, Any], actor: Actor) -> None:
+    async def _set_params(
+        self, run: ActiveRun, updates: dict[str, Any], actor: Actor, via: str | None = None
+    ) -> None:
         changes = live_changes(self.model_cls, run.params, self.locked, updates)
         self.engine.set_params(run.id, changes)
         run.params = {**run.params, **changes}
-        await self._log(run, ControlKind.SET_PARAM, actor, {"params": changes})
+        payload: dict[str, Any] = {"params": changes} | ({"via": via} if via else {})
+        await self._log(run, ControlKind.SET_PARAM, actor, payload)
         self._broadcast(
             {
                 "type": "run.params",
@@ -476,9 +483,9 @@ class LiveRegistry:
         self.engine = engine
         self.settings = settings
         self.hubs: dict[uuid.UUID, SessionHub] = {}
-        self._background: set[asyncio.Task[None]] = set()
+        self._background: set[asyncio.Task[Any]] = set()
 
-    def spawn(self, coro: Coroutine[Any, Any, None], name: str) -> asyncio.Task[None]:
+    def spawn(self, coro: Coroutine[Any, Any, Any], name: str) -> asyncio.Task[Any]:
         """Run work that must finish even if the caller is cancelled (kept referenced)."""
         task = asyncio.create_task(coro, name=name)
         self._background.add(task)
