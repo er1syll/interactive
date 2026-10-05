@@ -9,7 +9,7 @@ and a way to measure it, so Chapter 4 of the thesis has numbers rather than clai
 | AI-2 | **Lab authoring** | LLM structured output + symbolic validation | api / ai-worker | Draft acceptance rate, edits needed, valid-expression rate |
 | AI-3 | **Auto-grading** | Deterministic checks + LLM rubric scoring | api + ai-worker | Agreement with teacher (QWK, MAE) |
 | AI-4 | **Knowledge tracing** | Bayesian Knowledge Tracing + prerequisite graph | api | Next-answer prediction AUC on pilot logs |
-| AI-5 | **Twin calibration** | Nonlinear least squares (system identification) | ai-worker | RMSE / R² twin vs. bench |
+| AI-5 | **Twin calibration** | Nonlinear least squares (system identification) | ai-worker | Period error, RMSE / R² twin vs. real measurements |
 | AI-6 | **Anomaly detection** | Residual z-score, CUSUM, Isolation Forest | twin-engine | Precision / recall / detection delay on injected faults |
 
 ## 1. LLM integration principles
@@ -296,7 +296,9 @@ pilot logs is a "Could" item).
 
 ## 7. AI-5: Calibration and AI-6: anomaly detection
 
-Details of the model are in [05 §T3](05_digital_twins.md). ML side:
+No hardware (scope decision of 2026-10-05): the measured data are **imported** real measurements
+(phone sensors via phyphox, the physical lab, published curves). Details per twin are in
+[05](05_digital_twins.md) (pendulum: "Real measurements"; thermal chamber: calibration). ML side:
 
 **Calibration:** `scipy.optimize.least_squares` (trust-region reflective, bounds from
 physical limits), multi-start (5 random initial points) to avoid local minima. Output:
@@ -305,13 +307,13 @@ params, RMSE, R², confidence (from the Jacobian). Runs as an ai-worker job (~se
 **Anomaly detection, three layers:**
 | Layer | Method | Catches |
 |-------|--------|---------|
-| Rules | Range, frozen value, rate limit, sensor error codes | Broken/disconnected sensor |
-| Residual | Rolling z-score of $T_{dev}-T_{sim}$, CUSUM on the residual | Lid opened, fan failure, model drift |
-| Multivariate | Isolation Forest on 30 s windows (mean/std/slope of residual, duty, dT/dt), trained on normal calibrated runs | Unusual combinations the rules miss |
+| Rules | Range, frozen value, rate limit, gaps in the time axis | Broken recording, clipped sensor |
+| Residual | Rolling z-score of $y_{meas}-y_{sim}$, CUSUM on the residual | Where reality leaves the model (twisting phone, nonlinear drag, drift) |
+| Multivariate | Isolation Forest on windows (mean/std/slope of residual and signal), trained on normal runs | Unusual combinations the rules miss |
 
-**Evaluation:** a script injects known faults (in the emulator and on the bench):
-spike, drift, stuck sensor, heater failure, fan failure. Measure precision, recall and mean
-detection delay per method. This gives a results table for Chapter 4.
+**Evaluation:** a script injects known faults into simulated runs and into copies of real
+recordings: spike, drift, stuck value, gain change. Measure precision, recall and mean detection
+delay per method. This gives a results table for Chapter 4.
 
 The same detectors also power **fault-diagnosis labs** in simulation: the teacher injects a
 hidden fault and students must find it from the charts.
@@ -328,5 +330,5 @@ hidden fault and students must find it from the charts.
 | Authoring | 15 generated labs | Accepted with minor edits; valid expressions | ≥ 70 %; 100 % after validation |
 | Text grading | 100 pilot conclusions double-graded by a teacher | QWK, MAE | QWK ≥ 0.6 |
 | BKT | Pilot answer logs | AUC predicting next answer | > 0.65 |
-| Calibration | 3 calibration runs + 3 validation runs | RMSE on validation | < 1 °C |
+| Calibration | ≥ 5 phone-pendulum recordings (different lengths) + published heating curves | Period error and RMSE on held-out recordings | < 1 % / < 5 % of amplitude |
 | Anomalies | 50 injected faults | Precision / recall / delay | ≥ 0.9 / ≥ 0.9 / < 30 s |

@@ -57,7 +57,6 @@ Teacher
 Admin
 /a/users                             users, groups, CSV import
 /a/twins                             twin catalog
-/a/devices                           device status, calibration, maintenance
 /a/system                            health: engine lag, WS clients, LLM tokens/cost
 ```
 
@@ -94,7 +93,7 @@ Each role tree is a lazy-loaded chunk. Three.js loads only on `/workspace`, `/sa
 
 | Zone | Content | Behavior |
 |------|---------|----------|
-| Top bar | Breadcrumb, time left, mode switch (Simulation / Hardware, plus device status), Submit | Hardware option disabled with a reason if no free device |
+| Top bar | Breadcrumb, time left, mode switch (Simulation / Real data), Submit | Real data opens the import panel (CSV from phyphox or the lab), then overlay, calibration and residuals |
 | Left: Tasks | Task list with status, current task text (Markdown + KaTeX), answer inputs, theory and materials links | Answers auto-save (debounced) to a draft. Observation tasks: "Pick on chart" button |
 | Center: Viewport | R3F scene from the twin registry, overlay toggles, 2D fallback | Orbit camera, reset view. Pauses rendering when the tab is hidden |
 | Center: Charts | uPlot with signal toggles, pause/scroll, zoom, CSV export, compare runs (overlay ≤ 3) | Shaded bands for anomalies and tutor highlights |
@@ -212,7 +211,7 @@ Click a student to open their sessions, runs (replay) and tutor transcripts.
 ### 4.6 Other screens (short)
 - **Review queue:** table of submissions (student, lab, auto score, AI score, late flag). The detail view shows answers vs. expected, AI rubric breakdown, run replay player and tutor transcript. Confirm / override / comment.
 - **Live monitor:** grid of cards, one per active student: status, current task, mini-chart of the main signal, tutor message count, "needs help" flag.
-- **Devices (admin):** table with status dot (online/busy/offline/maintenance), last seen, firmware, calibrated params + RMSE, [Calibrate], [Maintenance on/off], live readout.
+- **Real data (student / teacher):** import a CSV, map columns and units, see measured vs. twin curves, run [Calibrate] (fitted params ± error, RMSE), residual chart with flagged segments.
 
 ## 5. Workspace component tree
 
@@ -315,7 +314,7 @@ a parameter is added on the backend.
 - Physical scale: 1 unit = 1 m, so `L` maps straight to rod length.
 - `<Canvas frameloop="always">` only while a run is active. Otherwise `"demand"`, which saves battery on laptops.
 - Each scene has a **2D fallback** (SVG) chosen automatically if WebGL 2 is missing or FPS < 25 for 3 s.
-- Thermal chamber: color of heater = temperature (blue → red), animated fan, a "heat flow" particle effect, and a real photo of the bench as a toggle when in hardware mode (webcam stream is a "Could").
+- Thermal chamber: color of heater = temperature (blue → red), animated fan, a "heat flow" particle effect.
 
 ## 10. i18n, accessibility, responsive
 

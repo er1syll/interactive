@@ -1,15 +1,20 @@
 # 05 — Digital Twin Catalog
 
-Three twins cover three courses and three DT maturity levels. Each one is a
+Three twins cover three courses. Each one is a
 `TwinModel` class in the engine ([03 §5](03_architecture.md)) + a 3D scene on the frontend
 ([07](07_frontend.md)). All models are first derived and validated in Jupyter
 (`notebooks/`) against analytic solutions. Those plots go straight into the thesis.
 
+**No hardware** (scope decision of 2026-10-05, [01](01_pm.md)): instead of an ESP32 bench, the
+twins are compared with **real measurements** that are imported (phone sensors via phyphox, the
+physical lab, or published data). The pendulum gets a real-data mode, which lifts it to the
+digital-shadow level.
+
 | # | Twin | Course | Level | Physics step | Stream |
 |---|------|--------|-------|--------------|--------|
-| T1 | Damped pendulum | Physics I (Mechanics) | Digital Model | 1 ms | 30 fps |
+| T1 | Damped pendulum | Physics I (Mechanics) | **Digital Shadow** (real measurements imported) | 1 ms | 30 fps |
 | T2 | DC motor + PID speed control | Control Theory (ТАУ), Electric Drives | Digital Model | 0.1 ms | 30 fps |
-| T3 | Thermal chamber | Heat Transfer, Control Theory | **Digital Twin** (ESP32 bench) | 50 ms | 2–10 fps (×N speed) |
+| T3 | Thermal chamber | Heat Transfer, Control Theory | Digital Model (validated on published / lab heating curves) | 50 ms | 2–10 fps (×N speed) |
 
 Solver: classic RK4, fixed step. For stiff cases (T2 with small inductance) the step is small
 enough at 0.1 ms. `scipy.integrate.solve_ivp` (RK45 / LSODA) is used only offline for
@@ -56,6 +61,26 @@ The engine validates against this.
 A pivot, a rod (length scales with `L`), a sphere (size scales with `m`), and a fading
 trajectory trail. Overlays: angle arc, velocity vector (toggle), energy bar (Ek/Ep).
 Second view: phase portrait (θ, ω) drawn live.
+
+### Real measurements (digital shadow)
+The student records a **real pendulum** and compares it with the twin:
+- **Phone as the pendulum bob:** hang a phone on two strings (or tape it to a rod) and record with
+  **phyphox** (free app). The gyroscope gives ω(t) at 100–500 Hz; the export is a CSV with
+  `Time (s)` and `Gyroscope z (rad/s)`. A phone on strings is close to a mathematical pendulum;
+  on a rod it is a physical pendulum, so the fit returns an **effective length** $L_{eff} = I/(m d)$.
+- **Physical lab:** θ(t) from a video tracker, or periods from a photogate, as a `time, value` CSV.
+
+Comparison and calibration:
+1. Align time (start at the first peak) and units; drop the hand-release transient.
+2. Initial guess: period from the FFT peak → $L_0 = g (T/2\pi)^2$; damping from the log decrement.
+3. Fit $\{L_{eff}, b, 	heta_0, t_0\}$ with `scipy.optimize.least_squares` on ω(t) (or θ(t)), running
+   the same `TwinModel` offline. Report fitted values ± standard errors, RMSE, R² and the period
+   error against the measurement (target < 1 %).
+4. Residual $r = y_{meas} - y_{sim}$ under the chart; z-score / CUSUM flags where they diverge
+   (e.g. the phone starts twisting, air drag at large amplitude is not linear).
+
+Lab scenarios for real data: measure g from your own pendulum; check that the period does not depend
+on mass (phone with and without a case); show where the small-angle formula fails at large amplitude.
 
 ---
 
@@ -112,11 +137,11 @@ the loop. Active blocks light up and live values are shown on the wires.
 
 ---
 
-## T3 — Thermal chamber (physical twin)
+## T3 — Thermal chamber
 
 **Learning goals:** first-order systems and the time constant; heat balance; system
 identification from experimental data; on/off vs. PID temperature control; **model vs.
-reality** (why the twin differs, calibration, noise).
+reality** (why the twin differs, calibration, noise) using imported heating curves.
 
 ### Model
 Two-node lumped model (heater mass + chamber air), which fits real data much better
@@ -127,7 +152,7 @@ $$C_c \dot T_c = \frac{T_h - T_c}{R_{hc}} - \frac{T_c - T_{amb}}{R_{ca}(f)}$$
 
 - $u \in [0,1]$: heater PWM duty
 - $f \in \{0,1\}$: fan on/off (disturbance). The fan lowers the loss resistance: $R_{ca}(1) = R_{ca}/k_f$
-- Measured output: $T_c$ (DS18B20 sits in the chamber air)
+- Measured output: $T_c$ (chamber air temperature)
 
 A simplified first-order version ($C\dot T = P u - (T - T_{amb})/R$, $\tau = RC$) is shown
 to students in the theory panel for the identification task.
@@ -143,68 +168,33 @@ to students in the theory panel for the identification task.
 | controller `on_off` (hysteresis) or `PID` gains | — | — | yes |
 
 **Inputs (live):** `T_set` (25–60 °C), manual duty (open-loop mode), fan on/off.
-**Signals:** T_dev (measured), T_sim (twin), residual, duty, T_set, fan.
+**Signals:** T_sim (twin), duty, T_set, fan; T_meas and the residual when a measured curve is imported.
 **Metrics:** identified τ and gain from step response, overshoot, steady-state error, energy used (Wh).
 
 ### Modes
 | Mode | What runs | Use |
 |------|-----------|-----|
-| Simulation | Twin only (calibrated params of bench #1) | Homework, anytime |
-| Hardware (HIL) | Real bench + twin in parallel, same inputs | Lab hours, shows model vs. reality |
-| Replay | Recorded real run vs. re-simulated twin | Identification exercises |
+| Simulation | Twin only (parameters fitted to a reference curve) | Homework, anytime |
+| Real data | An imported heating curve (physical lab or published data) vs. the re-simulated twin | Identification exercises, model vs. reality |
 
 ### Calibration (parameter identification)
-1. Record an open-loop step: duty 0 → 100 % for 15–20 min (the "calibration run"), fan off then on.
+1. Take an open-loop step response: a heating curve from the physical lab (heater on, then the fan)
+   or a published dataset, imported as CSV.
 2. Fit $\{C_h, C_c, R_{hc}, R_{ca}, k_f\}$ with `scipy.optimize.least_squares`, minimizing $\sum (T_{c,meas} - T_{c,sim})^2$.
-3. Store in `calibrations` + `devices.calibrated_params`. Report RMSE and R² (target RMSE < 1 °C).
-4. Re-calibrate when the residual drifts over a week (sensor aging, room temperature). This is a DT lifecycle property worth showing in the thesis.
+3. Store in `calibrations`. Report RMSE and R² (target RMSE < 1 °C).
 
-### Anomaly detection (online, HIL)
-Residual $r_t = T_{dev} - T_{sim}$:
+### Anomaly detection (on imported data and injected faults)
+Residual $r_t = T_{meas} - T_{sim}$:
 - **z-score:** rolling mean/std of $r$ over 60 s, flag if $|z| > 3$ for 5 s.
 - **CUSUM:** catches slow drift (e.g. box lid opened, insulation changed).
-- **Rule checks:** sensor value frozen (same reading 30 s with heater on), impossible rate (> 5 °C/s), sensor disconnected (−127 °C from DS18B20).
+- **Rule checks:** value frozen (same reading 30 s with heater on), impossible rate (> 5 °C/s).
 
-Demo scenarios for the defense: open the lid (drift), unplug the fan (gain change), hold
-the sensor (spike).
+Demo scenarios for the defense use **fault injection** in a simulated run instead of hardware:
+"lid opened" (drift: $R_{ca}$ drops), "fan failure" (gain change), "sensor spike" (noise burst).
 
-### Hardware bench
-
-**Bill of materials**
-| Part | Qty | ≈ Price |
-|------|-----|---------|
-| ESP32 DevKit v1 | 1 | $5–7 |
-| DS18B20 waterproof sensor + 4.7 kΩ resistor | 1 (+1 spare) | $2–3 |
-| 12 V PTC heater, **low-temperature type (~70–80 °C rated)**, ~10–20 W | 1 | $3–5 |
-| Logic-level MOSFET module (IRLZ44N or similar) | 2 (heater, fan) | $2–3 |
-| 12 V 2 A power supply | 1 | $5–7 |
-| 5/12 V small fan | 1 | $2 |
-| Insulated box (foam/plastic food container), wires, terminal blocks | — | $5 |
-| Optional: 0.96" OLED for local readout | 1 | $3 |
-| **Total** | | **≈ $25–35** |
-
-**Wiring:** DS18B20 data → GPIO4 (4.7 kΩ pull-up). Heater MOSFET gate → GPIO25 (PWM, 1 kHz).
-Fan MOSFET gate → GPIO26. Common ground between ESP32 and the 12 V supply.
-
-**Firmware behavior**
-```
-setup: Wi-Fi → MQTT (TLS) with LWT  twinlab/dev/{id}/status = "offline" (retained)
-       publish status "online" (retained)
-loop every 500 ms:
-    T = read DS18B20
-    if T > 70 °C or T == −127 (sensor error): duty = 0, fan = on, publish alarm
-    if now − last_cmd_time > 10 s: duty = 0           # watchdog: server lost
-    apply PWM(duty), fan
-    publish telemetry {seq, ts, T, duty, fan, rssi}
-on message cmd: validate (0 ≤ duty ≤ 1), store, ack {seq}
-```
-Safety is layered. Server limits come first, then firmware limits, then the PTC heater:
-a PTC element self-limits near its switching (Curie) temperature, so pick a ~70–80 °C type.
-
-**Device emulator** (`emulator/`): a Python script that runs the same two-node model with
-noise (σ = 0.06 °C, DS18B20-like 0.0625 °C quantization), speaks the same MQTT topics, and
-can simulate faults. Used in CI, in development without hardware, and as a backup if the
-bench fails before the demo.
+### No hardware bench
+The earlier plan for an ESP32 bench (heater, sensor, MQTT, firmware) was dropped on 2026-10-05.
+Heating curves for calibration come from the physical lab or published data.
 
 ---
 

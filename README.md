@@ -14,21 +14,24 @@
 студенты выполняют лабораторные работы университетских курсов (физика, теория
 автоматического управления, теплотехника) на интерактивных цифровых двойниках
 физических объектов. Двойник — это математическая модель объекта в реальном
-времени с 3D-визуализацией, графиками и управлением. Для одного стенда
-реализована двусторонняя связь с реальным физическим устройством (ESP32 + датчики,
-MQTT). Модули ИИ: ИИ-тьютор (LLM + RAG по материалам курса, видит состояние
+времени с 3D-визуализацией, графиками и управлением. Двойники сопоставляются с
+реальными измерениями: студент загружает данные эксперимента (например, записанные
+смартфоном в приложении phyphox или на лабораторной установке), система подбирает
+параметры двойника и сравнивает кривые. Модули ИИ: ИИ-тьютор (LLM + RAG по материалам курса, видит состояние
 двойника), генерация вариантов и автопроверка лабораторных работ, адаптивная
 траектория обучения (Bayesian Knowledge Tracing), калибровка двойника и
-обнаружение аномалий по телеметрии.
+обнаружение расхождений по реальным измерениям.
 
 ## The idea in one paragraph
 
 A university lab costs money, has limited seats, and is open only a few hours a week.
 TwinLab gives every student a **digital twin** of the lab bench in the browser: a live
 simulation of the real object (pendulum, DC motor with PID, thermal chamber), drawn in 3D,
-with real-time charts and controls. One bench also exists **physically** (ESP32 + sensors),
-and its twin stays in sync with it over MQTT. That makes it a real digital twin, not just a
-simulation. On top of that sits an **AI layer**: a tutor that knows the course materials
+with real-time charts and controls. The twins are checked against **real measurements**: a
+student records a real pendulum with a phone (phyphox) or brings data from the physical lab,
+uploads it, and TwinLab fits the twin's parameters to the data and overlays both curves. That
+physical → virtual data link makes it more than a simulation (a digital shadow in Kritzinger's
+terms), with no custom hardware to build. On top of that sits an **AI layer**: a tutor that knows the course materials
 *and* what is happening in the student's twin right now, AI-assisted lab authoring and
 grading for teachers, and learning analytics that pick each student's next step.
 
@@ -50,9 +53,9 @@ grading for teachers, and learning analytics that pick each student's next step.
    **AI rubric feedback**, and the teacher confirms the grade.
 8. **Skill mastery** (BKT) is updated → dashboard recommends what to do next.
 9. Teacher sees group analytics: mastery heatmap, common mistakes, what students ask the tutor.
-10. In **hardware mode** the same flow runs against the physical bench. The twin runs in
-    parallel, and the gap between measured and simulated values is used for **calibration**
-    and **anomaly detection**.
+10. In **real-data mode** the student uploads measurements of the real object (phone sensors
+    via phyphox, or the physical lab). The twin is fitted to them (**calibration**), and the gap
+    between measured and simulated values is shown and flagged (**anomaly detection**).
 
 ## Documents
 
@@ -62,10 +65,10 @@ grading for teachers, and learning analytics that pick each student's next step.
 | 2 | [docs/02_requirements.md](docs/02_requirements.md) | Actors, use cases, functional and non-functional requirements |
 | 3 | [docs/03_architecture.md](docs/03_architecture.md) | System architecture, components, data flows, sequence diagrams, deployment |
 | 4 | [docs/04_erd.md](docs/04_erd.md) | ERD (Mermaid) and full table definitions |
-| 5 | [docs/05_digital_twins.md](docs/05_digital_twins.md) | Twin catalog: math models, parameters, scenarios, hardware bench |
+| 5 | [docs/05_digital_twins.md](docs/05_digital_twins.md) | Twin catalog: math models, parameters, scenarios, comparison with real measurements |
 | 6 | [docs/06_ai_modules.md](docs/06_ai_modules.md) | AI tutor (RAG + tools), lab generation, grading, BKT, calibration, anomalies |
 | 7 | [docs/07_frontend.md](docs/07_frontend.md) | Screens, routes, wireframes, component tree, real-time rendering |
-| 8 | [docs/08_backend_api.md](docs/08_backend_api.md) | REST endpoints, WebSocket protocol, MQTT topics |
+| 8 | [docs/08_backend_api.md](docs/08_backend_api.md) | REST endpoints, WebSocket protocol, tutor stream |
 | 9 | [docs/09_thesis_structure.md](docs/09_thesis_structure.md) | Thesis chapter outline, novelty, experiment and evaluation plan |
 | 10 | [docs/10_mvp_plan.md](docs/10_mvp_plan.md) | Step-by-step plan to the MVP (M3): scope, shortcuts, 9 steps, acceptance checklist |
 | 11 | [docs/11_load_check.md](docs/11_load_check.md) | Load check: 20 and 50 concurrent live runs, frame timing, CPU and memory |
@@ -210,9 +213,9 @@ Set `LANG = "en"` in the first code cell for English figure labels (default is R
 | Backend | FastAPI (Python 3.12), SQLAlchemy 2, Alembic, Pydantic v2 |
 | Simulation | NumPy / SciPy (RK4 / `solve_ivp`) in an asyncio twin engine |
 | Database | PostgreSQL 16 + **TimescaleDB** (telemetry) + **pgvector** (RAG embeddings) |
-| Messaging | Redis (pub/sub + job queue via `arq`), Eclipse Mosquitto (MQTT for devices) |
+| Messaging | Redis (pub/sub + job queue via `arq`), planned for scaling past one process |
 | AI | OpenAI Responses API (`gpt-5-mini`) behind a provider adapter (`app/llm/`); local `bge-m3` embeddings (planned); scikit-learn |
-| Hardware | ESP32 + DS18B20 + PTC heater + fan (thermal bench), MicroPython/Arduino firmware |
+| Real data | No custom hardware: CSV import of real measurements (phyphox on a phone, physical-lab data) |
 | Infra | Docker Compose, Caddy (HTTPS), GitHub Actions CI |
 
 ## Glossary
@@ -225,7 +228,7 @@ Set `LANG = "en"` in the first code cell for English figure labels (default is R
 | **Twin model** | A twin *type* (pendulum, DC motor…) — equations + parameter schema |
 | **Twin run** | One execution of a twin with a fixed parameter set (start → stop) |
 | **Lab session** | A student's work on one assigned lab; contains one or more runs |
-| **HIL** | Hardware-in-the-loop: the twin runs alongside a real device |
+| **Real-data mode** | Measurements of the real object are imported; the twin is fitted to them and compared |
 | **RAG** | Retrieval-Augmented Generation: the LLM answers using retrieved course text |
 | **BKT** | Bayesian Knowledge Tracing: probabilistic estimate of skill mastery |
-| **Telemetry** | Time series of signals (θ, ω, T, …) from the simulation or the device |
+| **Telemetry** | Time series of signals (θ, ω, T, …) from the simulation or imported measurements |

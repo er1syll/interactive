@@ -43,7 +43,7 @@ The chapter outline is in Russian, so it can go straight into the explanatory no
   3.1 Выбор технологий и средств разработки
   3.2 Движок цифровых двойников реального времени
   3.3 Реализация двойников и их валидация
-  3.4 Физический стенд: аппаратная часть, прошивка, протокол MQTT, безопасность
+  3.4 Режим реальных данных: импорт измерений (phyphox, лаборатория), калибровка двойника, невязки
   3.5 Реализация ИИ-тьютора и RAG-конвейера
   3.6 Генерация лабораторных работ и автоматическое оценивание
   3.7 Адаптивное обучение и аналитика преподавателя
@@ -54,7 +54,7 @@ The chapter outline is in Russian, so it can go straight into the explanatory no
 4 ТЕСТИРОВАНИЕ И АПРОБАЦИЯ                                (10–15 стр.)
   4.1 Функциональное и интеграционное тестирование
   4.2 Нагрузочное тестирование
-  4.3 Валидация моделей: двойник vs аналитическое решение, двойник vs стенд (калибровка)
+  4.3 Валидация моделей: двойник vs аналитическое решение, двойник vs реальные измерения (калибровка)
   4.4 Оценка модулей ИИ (RAG, тьютор, оценивание, обнаружение аномалий)
   4.5 Педагогический эксперимент и оценка удобства (SUS)
   Выводы по главе 4
@@ -103,8 +103,9 @@ courses more effective by using AI technologies.
 **Задачи.**
 1. Analyze digital-twin concepts, AI-in-education methods and existing virtual-lab platforms.
 2. Define requirements and design the architecture, database and interface.
-3. Build mathematical models and a real-time engine for digital twins of lab benches.
-4. Build a physical bench with two-way synchronization with its twin.
+3. Build mathematical models and a real-time engine for digital twins of laboratory setups.
+4. Compare the twins with real measurements: import of experimental data (phone sensors, the
+   physical lab), parameter calibration and residual analysis, without custom hardware.
 5. Develop AI modules: tutor, lab generation, grading, knowledge tracing, anomaly detection.
 6. Test the system and evaluate it in a pilot with students.
 
@@ -112,8 +113,9 @@ courses more effective by using AI technologies.
 **Предмет:** methods and tools for building an AI-supported digital-twin laboratory.
 
 **Научная новизна** (bachelor level, keep modest):
-1. A unified architecture of an educational DT laboratory in which simulated, physical
-   (hardware-in-the-loop) and replay modes share one model interface, one data model and one protocol.
+1. A unified architecture of an educational DT laboratory in which live simulation and imported
+   real measurements share one model interface, one data model (telemetry from `sim` and `device`)
+   and one analysis pipeline (calibration, residuals).
 2. A state-aware AI-tutor approach. The LLM gets the live state of the student's twin and
    course materials (RAG), acts through confirmed tools (proposing experiments), and has
    controlled answer leakage.
@@ -123,7 +125,8 @@ courses more effective by using AI technologies.
    not only as a monitoring function.
 
 **Практическая значимость.** 24/7 access to lab work, individual variants, less load on
-teachers (auto-checks, AI drafts), low hardware cost (≈ $30 per bench). Can be extended to
+teachers (auto-checks, AI drafts), no special hardware (real data come from the students' own
+phones via phyphox, or from the existing physical lab). Can be extended to
 other courses by adding twins. Pilot at the department (attach an act of implementation —
 акт внедрения — if the department provides one).
 
@@ -132,7 +135,7 @@ other courses by adding twins. Pilot at the department (attach an act of impleme
 | Criterion | PhET | Labster | Go-Lab | MATLAB / Simulink Online | Industrial DT platforms (Azure DT, AWS IoT TwinMaker, Siemens) | **TwinLab** |
 |-----------|------|---------|--------|--------------------------|------------------------|-------------|
 | Interactive simulations | + | + | + | + | ± | + |
-| Link to real hardware (DT) | − | − | + (remote labs) | ± (with toolboxes) | + | + |
+| Link to real data (DT / digital shadow) | − | − | + (remote labs) | ± (with toolboxes) | + | ± (import of real measurements, no live device link) |
 | Built for university lab workflow (tasks, variants, grading) | − | + | ± | − | − | + |
 | AI tutor using course materials | − | ± | − | − | − | + |
 | Tutor aware of live simulation state | − | − | − | − | − | + |
@@ -149,10 +152,10 @@ so a row with a source and date is stronger in front of the commission.
 | Type | Tool | Scope | Output for thesis |
 |------|------|-------|-------------------|
 | Unit | pytest, Vitest | Models (vs analytic), solver, grading, BKT, expression validation, ring buffer | Coverage report, table of test cases |
-| Integration | pytest + testcontainers (Postgres, Redis) | API + engine + WS flow, MQTT bridge with emulator | Test protocol |
+| Integration | pytest + testcontainers (Postgres, Redis) | API + engine + WS flow, measurement import + calibration job | Test protocol |
 | E2E | Playwright | Student lab flow, teacher authoring flow | Screenshots, pass/fail table |
 | Load | Locust (REST + WS) | 10 / 25 / 50 / 100 concurrent runs | Latency p50/p95, tick lag, CPU/RAM chart |
-| Model validation | Jupyter | T1 vs elliptic-integral period. T2 vs transfer-function step response. T3 vs bench data | Error tables + overlay plots |
+| Model validation | Jupyter | T1 vs elliptic-integral period and vs phone-pendulum recordings. T2 vs transfer-function step response. T3 vs published heating curves | Error tables + overlay plots |
 | AI evaluation | Scripts + teacher ratings | See [06 §8](06_ai_modules.md) | Metric tables |
 | Usability | SUS questionnaire + 5 think-aloud sessions | Students and teachers | SUS score, list of issues fixed |
 
@@ -191,7 +194,7 @@ time slot and the same tests.
 | Item | How to estimate |
 |------|-----------------|
 | Development labor | Hours from the Gantt plan × junior developer rate in KZ |
-| Hardware | BOM from [05](05_digital_twins.md) (≈ $30 per bench) |
+| Hardware | None: real data come from phones the students already have (phyphox) or the existing physical lab |
 | Infrastructure | VPS / university server, domain |
 | AI operating cost | Tokens per tutor message × messages per student per semester × students (use logged usage from the pilot) |
 | Comparison | Cost of equipping a physical lab room with N benches, or licensing a commercial virtual-lab platform, vs TwinLab |
@@ -199,9 +202,9 @@ time slot and the same tests.
 
 ## 7. Safety section (if required)
 
-Electrical safety of the 12 V bench (low-voltage, but heater and PSU), heater burn risk
-(PTC self-limiting, 70 °C firmware limit, enclosure), workplace ergonomics for computer
-labs (screen time, lighting), fire safety of the lab room.
+No custom hardware, so the section covers workplace ergonomics for computer labs (screen time,
+lighting), fire safety of the lab room, and the phone-pendulum recordings (secure the phone with
+a strong string over a soft surface, small amplitudes).
 
 ## 8. Defense presentation (12–15 slides, ~10 minutes)
 
@@ -211,7 +214,7 @@ labs (screen time, lighting), fire safety of the lab room.
 4. Analogs and the gap (comparison table, condensed)
 5. Architecture (5-layer DT + components)
 6. Twin models (3 twins, equations, DT levels)
-7. Physical bench + real vs twin curve (photo + chart)
+7. Real data: a phone-pendulum recording vs the calibrated twin (photo + overlay chart)
 8. AI tutor: how it uses twin state + RAG (sequence diagram, screenshot)
 9. AI authoring + grading (model computes numbers, LLM writes text)
 10. Adaptive learning (BKT, dashboard)

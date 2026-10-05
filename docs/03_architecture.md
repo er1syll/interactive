@@ -7,8 +7,10 @@
 goes to separate processes that talk through Redis:
 
 - **twin-engine**: runs the simulations in real time.
-- **mqtt-bridge**: connects physical devices.
-- **ai-worker**: document ingestion, grading, analytics jobs.
+- **ai-worker**: document ingestion, grading, calibration and analytics jobs.
+
+No hardware: the project is software only (scope decision of 2026-10-05, [01](01_pm.md)).
+The physical side is represented by **real measurements** that students import.
 
 Why not microservices: 1–2 developers, one database, one deploy. The worker split gives the
 two things that matter here (real-time isolation and horizontal scaling of the engine)
@@ -21,20 +23,22 @@ manufacturing twins, simplified for education):
 
 ```mermaid
 flowchart BT
-    L1["<b>1. Physical layer</b><br/>ESP32 thermal bench: DS18B20 sensor, PTC heater, fan"]
-    L2["<b>2. Connectivity layer</b><br/>MQTT (Mosquitto) · WebSocket · REST"]
+    L1["<b>1. Physical layer</b><br/>Real experiments: a phone pendulum (phyphox sensors), the physical lab"]
+    L2["<b>2. Connectivity layer</b><br/>Measurement import (CSV) · WebSocket · REST"]
     L3["<b>3. Data layer</b><br/>PostgreSQL + TimescaleDB (telemetry) · pgvector (materials) · Redis (live state)"]
     L4["<b>4. Model layer</b><br/>Twin engine: ODE models, RK4 solver, calibration, residual monitoring"]
     L5["<b>5. Service / application layer</b><br/>Lab workspace · AI tutor · grading · BKT · analytics · teacher tools"]
     L1 --> L2 --> L3 --> L4 --> L5
-    L5 -. commands / setpoints .-> L2 -. MQTT cmd .-> L1
 ```
 
 | Twin | Physical counterpart | Data link | Level (Kritzinger) |
 |------|----------------------|-----------|--------------------|
-| Pendulum | none | — | Digital Model |
-| DC motor + PID | none (designed for an optional encoder bench) | — | Digital Model |
-| Thermal chamber | ESP32 bench | device ⇄ twin | **Digital Twin** |
+| Pendulum | a real pendulum recorded by the student (phone + phyphox, or the lab setup) | measurements → twin (import, calibration, residuals) | **Digital Shadow** |
+| DC motor + PID | none (published step-response data for validation) | — | Digital Model |
+| Thermal chamber | none (published heating curves for validation) | — | Digital Model |
+
+The thesis states these levels as they are: the pendulum reaches the digital-shadow level through
+real-data mode. A two-way link (digital twin proper) would need hardware, which is out of scope.
 
 ## 3. Component diagram
 
@@ -56,8 +60,7 @@ flowchart LR
         API[FastAPI app<br/>REST · WS gateway · SSE]
         ENG[twin-engine<br/>asyncio workers]
         AIW[ai-worker<br/>arq jobs]
-        BR[mqtt-bridge]
-        EMB[embeddings service<br/>bge-m3 / TEI]
+        EMB[embeddings<br/>OpenAI / offline]
     end
 
     subgraph Data
@@ -66,10 +69,9 @@ flowchart LR
         FS[(File storage<br/>uploads volume / S3)]
     end
 
-    subgraph IoT
-        MQ[Mosquitto MQTT broker]
-        DEV[ESP32 bench]
-        EMU[Device emulator<br/>Python]
+    subgraph Real["Real experiments"]
+        PHY[Phone sensors<br/>phyphox CSV]
+        LABD[Physical lab data<br/>CSV]
     end
 
     LLM[[LLM API<br/>OpenAI]]
@@ -89,10 +91,8 @@ flowchart LR
     AIW --> LLM
     AIW --> FS
     API --> FS
-    BR <--> MQ
-    BR <--> RD
-    DEV <--> MQ
-    EMU <--> MQ
+    PHY --> UI
+    LABD --> UI
 ```
 
 ## 4. Backend modules
@@ -110,7 +110,7 @@ backend/app/
 ├── authoring/     AI lab generation
 ├── mastery/       BKT update, recommendations
 ├── analytics/     teacher dashboards (SQL views / materialized views)
-├── devices/       devices, reservations, calibration jobs
+├── realdata/      measurement import (CSV), calibration jobs, residuals
 └── llm/           provider adapter (OpenAI default), prompt templates, usage logging
 
 engine/            twin-engine process
@@ -118,13 +118,10 @@ engine/            twin-engine process
 ├── solver.py      RK4 fixed step
 ├── runner.py      RunLoop: pacing, controls, faults, frame batching
 ├── recorder.py    batched COPY into telemetry hypertable
-├── residual.py    online anomaly detection for HIL runs
+├── residual.py    anomaly detection on measured − simulated residuals
 └── main.py        consumes run commands from Redis, supervises run tasks
 
-bridge/            mqtt-bridge process (aiomqtt ⇄ Redis)
-worker/            ai-worker (arq): ingest_document, grade_submission, calibrate_device, nightly_analytics
-firmware/          ESP32 (MicroPython or Arduino)
-emulator/          Python fake device speaking the same MQTT protocol
+worker/            ai-worker (arq): ingest_document, grade_submission, calibrate_to_measurements, nightly_analytics
 ```
 
 ## 5. Twin engine design
@@ -161,7 +158,6 @@ every frame (50 ms at 20 fps):
         x = rk4_step(derivatives, t, x, u, p, dt)
         t += dt
     y = outputs(t, x, u, p) + injected faults (noise / bias)
-    if HIL: y_dev = latest device sample → residual = y_dev − y_sim → detector.update()
     publish frame to Redis channel  run:{id}:frames
     append frame to recorder buffer (flushed every 1 s with COPY)
 sleep until next frame deadline (drift-corrected, monotonic clock)
@@ -186,7 +182,7 @@ stateDiagram-v2
     Paused --> Running: Resume / reconnect < 60 s
     Paused --> Active: Stop / timeout
     Running --> Active: Stop (run closed, metrics computed)
-    Running --> Failed: device lost / engine error
+    Running --> Failed: engine error
     Failed --> Active
     Active --> Submitted: Submit answers
     Submitted --> Graded: auto + AI grading done
@@ -239,45 +235,34 @@ sequenceDiagram
     API-->>FE: {type:"run.summary", metrics}
 ```
 
-### 6.2 Hardware-in-the-loop run (thermal bench)
+### 6.2 Real-data mode: compare and calibrate (no hardware)
 
 ```mermaid
 sequenceDiagram
     autonumber
     actor S as Student
+    participant FE as Frontend
     participant API as FastAPI
-    participant EN as twin-engine
-    participant BR as mqtt-bridge
-    participant MQ as Mosquitto
-    participant DV as ESP32 bench
+    participant W as ai-worker
+    participant EN as twin model
+    participant DB as Postgres
 
-    S->>API: start run (mode = hardware)
-    API->>API: reserve device (status busy)
-    API->>EN: start run {run_id, device_id, calibrated params}
-    EN->>BR: cmd start, duty=0 (via Redis)
-    BR->>MQ: twinlab/dev/{id}/cmd  (QoS 1)
-    MQ->>DV: cmd
-    loop every 500 ms
-        DV->>MQ: twinlab/dev/{id}/telemetry {T, duty, seq}
-        MQ->>BR: telemetry
-        BR->>EN: device sample (Redis)
-        EN->>EN: simulate with same duty → T_sim, residual r = T − T_sim
-        EN->>EN: anomaly detector (z-score / CUSUM)
-        EN-->>API: frames {T_dev, T_sim, r} (+ anomaly event)
-    end
-    S->>API: setpoint 45 °C
-    API->>EN: control.set
-    EN->>BR: cmd duty (from PID controller in the twin)
-    BR->>MQ: cmd → DV
-    Note over DV: Firmware: clamp duty, cut off at 70 °C,<br/>heater off if no cmd/heartbeat for 10 s
-    S->>API: stop
-    EN->>BR: cmd safe_state (duty 0, fan on)
-    API->>API: release device
+    Note over S: records a real pendulum<br/>(phone + phyphox, ≥ 100 Hz) → CSV
+    S->>FE: Real data → Import CSV, map columns
+    FE->>API: POST measurements (file, mapping)
+    API->>API: validate (monotonic time, units, length)
+    API->>DB: telemetry rows, source = device
+    API-->>FE: series id + preview
+    FE->>API: Calibrate (free params: L, b, θ₀)
+    API->>W: job calibrate_to_measurements
+    W->>EN: simulate offline for trial params (many times)
+    W->>W: nonlinear least squares on θ(t)
+    W->>DB: fitted params, uncertainty, RMSE, residual flags
+    API-->>FE: result: overlay real vs twin, residual chart
 ```
 
-In hardware mode the **PID runs in the twin engine** and sends duty commands down to the
-device. The device only measures and actuates. This keeps the control algorithm visible
-and editable by students, which is the learning goal.
+The fit runs the same `TwinModel` offline (no real-time pacing), so the twin students explore live
+is exactly the model that is calibrated and compared.
 
 ### 6.3 Student asks the AI tutor
 
@@ -354,21 +339,18 @@ flowchart TB
         api[api — uvicorn x2]
         engine[twin-engine x1..N]
         worker[ai-worker]
-        bridge[mqtt-bridge]
-        tei[embeddings — TEI bge-m3]
         pg[(postgres — timescaledb-ha pg16<br/>pgvector included)]
         redis[(redis 7)]
-        mqtt[mosquitto :8883 TLS]
         prom[prometheus + grafana<br/>optional]
     end
     browser((Browsers)) -->|HTTPS/WSS 443| caddy
     caddy --> api
     caddy -->|static| caddy
-    esp((ESP32 bench)) -->|MQTT TLS 8883| mqtt
-    api --- redis & pg & tei
+    api --- redis & pg
     engine --- redis & pg
-    worker --- redis & pg & tei
-    bridge --- mqtt & redis
+    worker --- redis & pg
+    api -->|HTTPS| openai[(OpenAI API)]
+    worker -->|HTTPS| openai
 ```
 
 | Service | Image / runtime | Notes |
@@ -377,11 +359,9 @@ flowchart TB
 | api | Python 3.12 + uvicorn | Stateless; any number of replicas thanks to Redis pub/sub |
 | twin-engine | Python 3.12 + NumPy | Each instance claims runs from a Redis stream consumer group |
 | ai-worker | Python 3.12 + arq | Ingestion, grading, calibration, nightly analytics |
-| mqtt-bridge | Python 3.12 + aiomqtt | Topic ⇄ Redis translation, device heartbeat tracking |
-| embeddings | HuggingFace TEI (CPU) | `BAAI/bge-m3`; can swap to a smaller model on weak servers |
+| embeddings | OpenAI `text-embedding-3-small` (1024 dims) | Offline hashing embedder without a key; a local bge-m3 server can plug into the same adapter |
 | postgres | `timescale/timescaledb-ha:pg16` | Has TimescaleDB + pgvector. Daily `pg_dump` backup |
 | redis | `redis:7` | Pub/sub, streams, arq queue, rate-limit counters |
-| mosquitto | `eclipse-mosquitto:2` | TLS, password file / ACL per device |
 
 CI (GitHub Actions): lint (ruff, oxlint), type-check (mypy, tsc), tests (pytest, Vitest),
 build images, then deploy over SSH on tag. This is the same approach as `kz_quiz`.
@@ -392,13 +372,10 @@ build images, then deploy over SSH on tag. This is the same approach as `kz_quiz
 twinlab/
 ├── backend/        FastAPI app + alembic migrations + tests
 ├── engine/         twin engine + models + tests (validated against analytic solutions)
-├── bridge/         mqtt-bridge
 ├── worker/         ai-worker jobs
 ├── frontend/       React + Vite SPA
-├── firmware/       ESP32 code
-├── emulator/       fake device
 ├── notebooks/      Jupyter: model derivation, validation, calibration experiments (thesis figures)
-├── deploy/         Caddyfile, mosquitto.conf, compose overrides
+├── deploy/         Caddyfile, compose overrides
 ├── docs/           these documents
 └── docker-compose.yml
 ```
@@ -410,8 +387,7 @@ twinlab/
 | Stolen session | Short-lived JWT access + rotating refresh in httpOnly SameSite cookie |
 | Privilege escalation | RBAC dependency on every route. Ownership checks (teacher owns course; student owns session) |
 | WS abuse | JWT checked on connect; per-connection control rate limit (20 msg/s); schema validation |
-| Unsafe device commands | Server-side limits from `param_schema` + firmware hard limits + watchdog |
-| Rogue device | MQTT TLS, per-device username/password, ACL: a device can only publish/subscribe its own topics |
+| Malformed measurement files | Type/size limits, strict CSV parsing, row and value bounds, no formulas or code executed |
 | Prompt injection via uploaded PDFs | Retrieved text is wrapped as *data*. Tools are read-only or need student confirmation; the tutor can't grade or change scores |
 | Answer leakage through tutor | Expected answers never enter the tutor context; `hints` mode system rules; output check for exact expected values |
 | File upload | Size and MIME limits, stored outside web root, text extraction only (no execution) |
@@ -420,11 +396,11 @@ twinlab/
 
 | # | Decision | Alternatives | Why |
 |---|----------|--------------|-----|
-| ADR-1 | **Simulate on the server**, render on the client | Simulate in browser (JS/WASM) | One source of truth for HIL, recording, replay, teacher live view and AI context. Latency hidden by client interpolation |
+| ADR-1 | **Simulate on the server**, render on the client | Simulate in browser (JS/WASM) | One source of truth for recording, replay, calibration, teacher live view and AI context. Latency hidden by client interpolation |
 | ADR-2 | Modular monolith + 3 workers | Microservices | Small team. Real-time isolation is still achieved |
 | ADR-3 | **One Postgres** with TimescaleDB + pgvector | InfluxDB + separate vector DB | One system to run, back up, join and explain in the thesis |
-| ADR-4 | **MQTT** for devices | HTTP polling, raw WebSocket | Lightweight on ESP32, QoS, Last Will for presence, standard in IoT/DT |
+| ADR-4 | **Real data by import**, no custom hardware | ESP32 bench over MQTT | Phones already have good sensors (phyphox); no parts, firmware or safety work; keeps a physical → virtual link for the thesis (digital shadow) |
 | ADR-5 | WebSocket for twin stream, **SSE** for tutor tokens | One WS for all | Twin needs two-way low latency. Tutor is request → stream, and SSE is simpler and proxy-friendly |
 | ADR-6 | **LLM writes text, the model computes numbers** | LLM computes answers | Physics correctness and fair grading. LLM output is never the source of a correct value |
 | ADR-7 | LLM behind a provider adapter | Direct SDK calls everywhere | Swap model/provider via config, mock in tests, log tokens in one place |
-| ADR-8 | Local multilingual embeddings (bge-m3) | Paid embedding API | RU/KZ/EN quality, no per-call cost, materials stay on our server |
+| ADR-8 | OpenAI embeddings behind an adapter, offline fallback | Local bge-m3 server | No 2 GB model to host; a few cents per course; the adapter keeps a local model possible |

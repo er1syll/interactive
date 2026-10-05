@@ -6,9 +6,9 @@
 |-------|------|-------------|
 | **Student** | Human | Does assigned labs, runs twins, asks the tutor, submits work |
 | **Teacher** | Human | Creates courses and labs, assigns them to groups, reviews work, reads analytics |
-| **Admin** | Human | Manages users, the twin catalog, physical devices and the system |
+| **Admin** | Human | Manages users, the twin catalog and the system |
 | **AI Tutor** | System | LLM agent that answers student questions using course materials and twin state |
-| **Physical Device** | System | ESP32 bench: sends telemetry, receives commands over MQTT |
+| **Real experiment** | External | A real pendulum (or other object) whose measurements a student records, e.g. with a phone (phyphox), and imports as CSV |
 | **Scheduler** | System | Background jobs: document ingestion, grading, mastery updates, deadline closing |
 
 ## 2. Use case diagram
@@ -19,13 +19,13 @@ flowchart LR
     T([Teacher])
     A([Admin])
     AI([AI Tutor])
-    D([Physical Device])
+    D([Real experiment data])
 
     subgraph TwinLab
         UC1[UC-01 Log in / profile]
         UC2[UC-02 Browse courses and assigned labs]
         UC3[UC-03 Run lab on digital twin]
-        UC4[UC-04 Run lab on physical bench - HIL]
+        UC4[UC-04 Compare the twin with real measurements]
         UC5[UC-05 Ask AI tutor]
         UC6[UC-06 Submit lab answers]
         UC7[UC-07 View mastery and recommendations]
@@ -37,13 +37,13 @@ flowchart LR
         UC13[UC-13 View group analytics / live monitor]
         UC14[UC-14 Manage users and groups]
         UC15[UC-15 Manage twin catalog]
-        UC16[UC-16 Manage and calibrate devices]
+        UC16[UC-16 Calibrate the twin to measurements]
         UC17[UC-17 Detect anomalies]
     end
 
-    S --- UC1 & UC2 & UC3 & UC4 & UC5 & UC6 & UC7
-    T --- UC1 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13
-    A --- UC1 & UC14 & UC15 & UC16
+    S --- UC1 & UC2 & UC3 & UC4 & UC5 & UC6 & UC7 & UC16
+    T --- UC1 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC16
+    A --- UC1 & UC14 & UC15
     UC5 -.-> AI
     UC4 -.-> D
     UC16 -.-> D
@@ -58,7 +58,7 @@ flowchart LR
 | UC-01 | Log in, edit profile, switch language | All | M |
 | UC-02 | Browse courses, see assigned labs and deadlines | Student | M |
 | UC-03 | Run lab on digital twin (simulation mode) | Student | M |
-| UC-04 | Run lab on physical bench (hardware / HIL mode) | Student | M |
+| UC-04 | Compare the twin with real measurements (import CSV, overlay, residuals) | Student | M |
 | UC-05 | Ask AI tutor | Student | M |
 | UC-06 | Submit lab answers and see auto-check | Student | M |
 | UC-07 | View skill mastery and recommended next lab | Student | S |
@@ -70,8 +70,8 @@ flowchart LR
 | UC-13 | Group analytics, live session monitor | Teacher | S |
 | UC-14 | Manage users and groups (CSV import) | Admin | M |
 | UC-15 | Manage twin catalog (enable models, versions) | Admin | S |
-| UC-16 | Manage devices, run calibration | Admin | S |
-| UC-17 | Detect and show anomalies between device and twin | System | S |
+| UC-16 | Calibrate the twin to imported measurements | Student, Teacher | S |
+| UC-17 | Detect and show where measurements and twin diverge | System | S |
 
 ## 4. Detailed use cases
 
@@ -97,19 +97,26 @@ flowchart LR
 - 3a. Connection lost → client reconnects. The server keeps the run paused for up to 60 s, then stops it.
 - Locked parameters (teacher marked them fixed in the variant) cannot be changed.
 
-### UC-04 Run lab on physical bench (HIL)
+### UC-04 Compare the twin with real measurements
+
+No custom hardware: the "physical side" is a real experiment the student records (scope decision
+of 2026-10-05, see [01](01_pm.md)).
 
 **Main flow**
-1. Student picks **Hardware mode**. System checks a device for this twin model is `online` and free, then reserves it (`busy`) for the session.
-2. On **Run**, the system sends the start command over MQTT and starts a twin run *in parallel* with the same inputs.
-3. Device telemetry (source = `device`) and twin output (source = `sim`) are stored and streamed together.
-4. Student changes the setpoint/duty → command is validated, sent to the device, applied to the twin.
-5. The anomaly detector watches the residual `measured − simulated`. If it exceeds the threshold, an `anomaly` is stored and shown on the chart (UC-17).
-6. On stop or after the time limit, the device gets a safe-state command and is released.
+1. Student records a real pendulum, e.g. a phone hung as a pendulum with **phyphox** (gyroscope,
+   ≥ 100 Hz), or takes θ(t) / period data from the physical lab, and exports a CSV.
+2. In the workspace the student picks **Real data → Import**, uploads the CSV and maps its columns
+   (time, signal, units). The system validates it (monotonic time, length, units).
+3. The measurements are stored as telemetry with source = `device` and drawn over the twin's curve
+   for the same parameters (source = `sim`).
+4. **Calibrate** (UC-16): the twin's free parameters (e.g. L, b, θ₀) are fitted to the data by
+   nonlinear least squares; fitted values, their uncertainty and the fit error are shown.
+5. The residual `measured − simulated` is shown under the chart; segments beyond the threshold are
+   flagged (UC-17). Results can be cited in the lab's answers or conclusion.
 
 **Alternative flows**
-- 1a. No free device → join a queue, or use simulation mode.
-- 3a. No heartbeat from device for 10 s → run marked `failed`, device `offline`. The firmware turns the heater off by itself (watchdog).
+- 2a. File unreadable, wrong columns or too short → explained error, nothing stored.
+- 4a. Fit does not converge or parameters hit their bounds → shown as such with the best attempt.
 
 ### UC-05 Ask AI tutor
 
@@ -147,7 +154,7 @@ flowchart LR
 - **FR-B2** Teacher uploads PDF / DOCX / MD materials (≤ 50 MB each). The system extracts text, chunks and embeds it, and shows status `processing → ready / failed`.
 
 ### FR-C Labs and assignments
-- **FR-C1** Lab = twin model + objectives + instructions + ordered tasks + variant rules + mode (`simulation` / `hardware` / `any`).
+- **FR-C1** Lab = twin model + objectives + instructions + ordered tasks + variant rules + mode (`simulation` / `real_data` / `any`).
 - **FR-C2** Task types: `numeric` (answer expression + tolerance %), `choice`, `text` (rubric), `observation` (student picks a point/interval on a chart), `goal` (target run metrics, e.g. overshoot < 5 %, checked against a run the student selects).
 - **FR-C3** Assignment = lab + group + opens_at + due_at + tutor mode + max attempts.
 - **FR-C4** Each student gets a deterministic variant (seeded by assignment + student id) inside the teacher's ranges.
@@ -162,12 +169,14 @@ flowchart LR
 - **FR-D6** Overlay up to 3 runs on one chart for comparison.
 - **FR-D7** Fault injection (teacher-configurable): sensor noise, sensor bias, actuator saturation, parameter drift.
 
-### FR-E Hardware (HIL)
-- **FR-E1** Devices connect over MQTT with per-device credentials. Status comes from heartbeat + MQTT Last Will.
-- **FR-E2** One device per session (reservation with timeout). Others wait in a queue.
-- **FR-E3** Commands are validated server-side and again on the device (hard limits in firmware).
-- **FR-E4** Calibration: fit twin parameters to a recorded step response; store result per device.
-- **FR-E5** Residual-based anomaly detection during hardware runs; anomalies are stored and shown.
+### FR-E Real measurements (no custom hardware)
+- **FR-E1** Import measurements as CSV (phyphox export or a generic `time, value` table) with column
+  mapping and units; up to 10 MB / 200 000 rows.
+- **FR-E2** Imported series are stored as telemetry (source = `device`) linked to the lab session.
+- **FR-E3** Overlay: measured and simulated signals on the same chart, aligned in time.
+- **FR-E4** Calibration: fit the twin's free parameters to the measurements (nonlinear least
+  squares); store fitted values, uncertainty and error with the session.
+- **FR-E5** Residual-based anomaly flags on imported data (and on simulated runs with injected faults).
 
 ### FR-F Assessment
 - **FR-F1** Numeric answers are graded automatically: `|answer − expected| ≤ tolerance% · |expected|`, where `expected` is evaluated from `answer_expr` with the student's variant parameters.
@@ -196,7 +205,7 @@ flowchart LR
 | NFR-2 | Performance | REST p95 < 300 ms (except AI endpoints); tutor first token < 3 s |
 | NFR-3 | Scalability | ≥ 50 concurrent twin runs on 4 vCPU / 8 GB; engine workers scale horizontally |
 | NFR-4 | Availability | 99 % during pilot hours; daily DB backup, 14-day retention |
-| NFR-5 | Security | HTTPS only; bcrypt/argon2 password hashes; JWT; RBAC; input validation (Pydantic); rate limits; MQTT TLS + per-device credentials; OWASP Top-10 checklist |
+| NFR-5 | Security | HTTPS only; bcrypt/argon2 password hashes; JWT; RBAC; input validation (Pydantic); rate limits; upload type/size checks; OWASP Top-10 checklist |
 | NFR-6 | Privacy | Store only name, email, group. Only lab text and student messages go to the LLM (no email or ids). Pilot consent form |
 | NFR-7 | Usability | SUS ≥ 70; a first-time student finishes the demo lab without help in ≤ 15 min |
 | NFR-8 | i18n | All UI strings in RU / KZ / EN; tutor answers in the language of the question |
@@ -204,11 +213,11 @@ flowchart LR
 | NFR-10 | Accessibility | Keyboard-operable controls, sufficient contrast, chart data downloadable as CSV |
 | NFR-11 | Maintainability | Typed code (mypy / TS strict); ≥ 70 % unit-test coverage for engine, grading, BKT; OpenAPI docs |
 | NFR-12 | Extensibility | A new twin = 1 Python model class + 1 React scene component + catalog entry. No changes to core |
-| NFR-13 | Safety (hardware) | Firmware hard limit 70 °C, 10 s watchdog → heater off; server limits enforced first |
+| NFR-13 | Data quality | Imported measurements are validated (units, sampling rate, gaps); fits report uncertainty, not just a value |
 | NFR-14 | Observability | Structured logs, request ids, Prometheus metrics (active runs, tick lag, WS clients, LLM tokens) |
 
 ## 7. Constraints and assumptions
 
-- Development by 1–2 students in ~7 months. Hardware budget < $50.
-- University network may block uncommon ports, so everything is served via HTTPS 443 (WebSocket included). MQTT for devices runs on the LAN or over WSS.
+- Development by 1–2 students in ~7 months. No hardware budget: real data comes from phones and the physical lab.
+- University network may block uncommon ports, so everything is served via HTTPS 443 (WebSocket included).
 - The LLM needs internet access. If it is unavailable, the platform still works and only the tutor is disabled.

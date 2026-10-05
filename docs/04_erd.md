@@ -33,12 +33,11 @@ erDiagram
     USERS ||--o{ LAB_SESSIONS : "works"
     LAB_SESSIONS ||--o{ TWIN_RUNS : "contains"
     TWIN_MODELS ||--o{ TWIN_RUNS : "instantiated"
-    TWIN_MODELS ||--o{ DEVICES : "physical copy"
-    DEVICES |o--o{ TWIN_RUNS : "drives"
     TWIN_RUNS ||--o{ TELEMETRY : "records"
     TWIN_RUNS ||--o{ CONTROL_EVENTS : "logs"
     TWIN_RUNS ||--o{ ANOMALIES : "flags"
-    DEVICES ||--o{ CALIBRATIONS : "calibrated"
+    TWIN_RUNS ||--o| MEASUREMENTS : "imported as"
+    MEASUREMENTS ||--o{ CALIBRATIONS : "fitted to"
     LAB_SESSIONS ||--o| SUBMISSIONS : "ends with"
     SUBMISSIONS ||--o{ SUBMISSION_ANSWERS : "contains"
     LAB_TASKS ||--o{ SUBMISSION_ANSWERS : "answered"
@@ -52,7 +51,7 @@ erDiagram
     USERS ||--o{ AI_GENERATIONS : "requests"
 ```
 
-28 tables in 5 domains: **Identity & org**, **Courses & labs**, **Twins, runs & devices**,
+28 tables in 5 domains: **Identity & org**, **Courses & labs**, **Twins, runs & real data**,
 **Assessment & mastery**, **AI**.
 
 ## 2. Domain diagrams with attributes
@@ -128,7 +127,7 @@ erDiagram
         string title
         text objectives_md
         text instructions_md
-        enum mode "simulation|hardware|any"
+        enum mode "simulation|real_data|any"
         jsonb variant_rules
         jsonb fixed_params
         int time_limit_min
@@ -187,7 +186,12 @@ erDiagram
     USERS ||--o{ LAB_VARIANTS : ""
 ```
 
-### 2.2 Twins, runs and devices
+### 2.2 Twins, runs and real measurements
+
+No hardware (scope decision of 2026-10-05): the physical side is **imported measurements** of a real
+experiment (phone sensors via phyphox, or the physical lab). An import is stored as a run of kind
+`measured` whose telemetry has `source = device`, plus a `measurements` row with its metadata, so the
+same charts, exports and residual code work for simulated and real data.
 
 ```mermaid
 erDiagram
@@ -202,29 +206,33 @@ erDiagram
         jsonb signal_schema
         jsonb input_schema
         jsonb default_params
-        bool supports_hardware
+        bool supports_real_data "MVP column: supports_hardware"
         string scene_key "frontend 3D scene"
         bool is_active
     }
-    DEVICES {
+    MEASUREMENTS {
         uuid id PK
-        uuid twin_model_id FK
-        string name "Thermal bench #1"
-        string serial UK
-        string mqtt_username UK
-        enum status "online|offline|busy|maintenance"
-        jsonb calibrated_params
-        string firmware_version
-        string location
-        timestamptz last_seen_at
+        uuid run_id FK "UK, the measured run"
+        uuid session_id FK
+        uuid uploaded_by FK
+        enum source_kind "phyphox|lab|other"
+        string filename
+        jsonb mapping "CSV column → signal, unit, scale"
+        int samples
+        float duration_s
+        float sample_rate_hz
+        text notes
+        timestamptz created_at
     }
     CALIBRATIONS {
         uuid id PK
-        uuid device_id FK
-        uuid run_id FK
-        jsonb params
+        uuid measurement_id FK
+        jsonb free_params "L, b, theta0"
+        jsonb params "fitted values"
+        jsonb uncertainty "standard errors"
         float rmse
         float r2
+        enum status "done|failed|bounds_hit"
         uuid created_by FK
         timestamptz created_at
     }
@@ -233,8 +241,7 @@ erDiagram
         uuid assignment_id FK
         uuid student_id FK
         uuid variant_id FK
-        uuid device_id FK "nullable"
-        enum mode "simulation|hardware"
+        enum mode "simulation|real_data"
         enum status "active|submitted|graded|reviewed|abandoned"
         int attempt_no
         int active_seconds
@@ -246,7 +253,7 @@ erDiagram
         uuid id PK
         uuid session_id FK "nullable: teacher sandbox"
         uuid twin_model_id FK
-        uuid device_id FK "nullable"
+        enum kind "live|measured"
         jsonb params
         jsonb initial_state
         jsonb faults
@@ -259,7 +266,7 @@ erDiagram
     TELEMETRY {
         timestamptz time PK
         uuid run_id PK, FK
-        enum source PK "sim|device"
+        enum source PK "sim|device (imported measurement)"
         string signal PK "theta, omega, T"
         float value
     }
@@ -268,7 +275,7 @@ erDiagram
         uuid run_id FK
         enum actor_type "student|teacher|tutor|system"
         uuid actor_id "nullable"
-        enum kind "start|pause|resume|reset|stop|set_param|set_input|inject_fault|device_cmd"
+        enum kind "start|pause|resume|reset|stop|set_param|set_input|inject_fault"
         jsonb payload
         float sim_time
         timestamptz created_at
@@ -286,13 +293,11 @@ erDiagram
         uuid acknowledged_by FK "nullable"
     }
 
-    TWIN_MODELS ||--o{ DEVICES : ""
-    DEVICES ||--o{ CALIBRATIONS : ""
-    TWIN_RUNS ||--o{ CALIBRATIONS : "data source"
+    TWIN_RUNS ||--o| MEASUREMENTS : ""
+    MEASUREMENTS ||--o{ CALIBRATIONS : ""
+    LAB_SESSIONS ||--o{ MEASUREMENTS : ""
     LAB_SESSIONS ||--o{ TWIN_RUNS : ""
     TWIN_MODELS ||--o{ TWIN_RUNS : ""
-    DEVICES |o--o{ TWIN_RUNS : ""
-    DEVICES |o--o{ LAB_SESSIONS : "reserved"
     TWIN_RUNS ||--o{ TELEMETRY : ""
     TWIN_RUNS ||--o{ CONTROL_EVENTS : ""
     TWIN_RUNS ||--o{ ANOMALIES : ""
@@ -436,14 +441,14 @@ erDiagram
 | `assignments` | Lab given to a group with dates | index (`group_id`, `due_at`) |
 | `lab_variants` | Per-student parameters | unique (`assignment_id`, `student_id`) |
 
-### Twins, runs & devices
+### Twins, runs & real data
 | Table | Purpose | Key constraints / indexes |
 |-------|---------|---------------------------|
 | `twin_models` | Twin catalog (mirrors engine classes) | unique (`key`, `version`) |
-| `devices` | Physical benches | `serial`, `mqtt_username` unique |
-| `calibrations` | Fitted parameter sets per device | index (`device_id`, `created_at desc`) |
+| `measurements` | Imported real measurements (metadata; samples live in `telemetry`) | unique (`run_id`), index (`session_id`) |
+| `calibrations` | Twin parameters fitted to a measurement | index (`measurement_id`, `created_at desc`) |
 | `lab_sessions` | Student's work on an assignment (one per attempt) | unique (`assignment_id`, `student_id`, `attempt_no`) |
-| `twin_runs` | One simulation/HIL run | index (`session_id`), (`device_id`, `started_at`) |
+| `twin_runs` | One simulated run, or one imported measurement (`kind = measured`) | index (`session_id`) |
 | `telemetry` | **Hypertable** of signal samples | PK (`run_id`, `signal`, `source`, `time`); chunk 1 day; compression after 7 days, `segmentby run_id, signal` |
 | `control_events` | Every control action: audit, replay, analytics | index (`run_id`, `created_at`) |
 | `anomalies` | Detected deviations | index (`run_id`), (`severity`) |
@@ -530,8 +535,10 @@ erDiagram
 ## 6. Migrations
 
 **Implemented so far** (MVP Step 3): migration `0001` enables the extensions, `0002` creates the 16
-MVP tables (no `skills`, `devices`, `calibrations`, `anomalies`, `skill_mastery`, AI tables yet, and
-no `skill_id` / `device_id` columns until those tables exist). CI runs `alembic check` so the models
+MVP tables (no `skills`, `measurements`, `calibrations`, `anomalies`, `skill_mastery`, AI tables yet,
+and no `skill_id` column until that table exists). The MVP schema still uses the names `hardware`
+(lab / session mode enums), `device_cmd` and `twin_models.supports_hardware`; they are renamed for
+real-data mode when that feature is built. CI runs `alembic check` so the models
 and migrations can't drift apart. `0003` (Step 10) adds `tutor_conversations` (one per lab session,
 `session_id` unique) and `tutor_messages`, with an extra `rating smallint` (−1 / 1) for the
 students' thumbs, used in the tutor evaluation. `0004` (Step 11) adds `documents` (plus `filename`,

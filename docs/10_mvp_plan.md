@@ -5,7 +5,8 @@ Concrete, step-by-step plan to reach **M3 (MVP)** from [01_pm.md](01_pm.md):
 > A student can log in, open the pendulum lab, run it, submit answers, and see an auto score.
 
 This is one thin vertical slice through every layer: DB → engine → WebSocket → 3D/charts → grading.
-Everything else (AI, DC motor, thermal bench, MQTT, BKT, analytics) is built on top of it later.
+Everything else (AI, DC motor, thermal chamber, real-data mode, BKT, analytics) is built on top of it later.
+No hardware is built (scope decision of 2026-10-05, [01](01_pm.md)): twins are compared with imported real measurements.
 
 ## 1. MVP scope
 
@@ -14,7 +15,7 @@ Everything else (AI, DC motor, thermal bench, MQTT, BKT, analytics) is built on 
 | Email/password login, roles `student` / `teacher` (admin = seed script) | User management UI, CSV import (P2 end) |
 | One seeded course → module → **Lab 1: Pendulum period** | Course/lab editor UI, AI lab drafts (P3) |
 | Assignment to a seeded group, per-student **variants** | Assignment UI for teachers (P2 end) |
-| **Pendulum twin**: server engine, WebSocket stream, 3D scene, live chart, controls from `param_schema` | DC motor (P3), thermal + hardware (P4) |
+| **Pendulum twin**: server engine, WebSocket stream, 3D scene, live chart, controls from `param_schema` | DC motor (P3), thermal chamber + real-data mode (P4) |
 | Run start / pause / reset / stop, live param change, run metrics | Speed ×N, fault injection, run compare overlay |
 | Telemetry + control events stored, CSV export | Replay player (P2 end) |
 | Tasks: `numeric` + `choice`, submit, **instant auto-check** against the variant | `text` / `observation` / `goal` tasks, AI grading (P3) |
@@ -321,5 +322,5 @@ Thesis work in parallel: Chapter 1 literature review (weeks 1–4), Chapter 2 de
 | AI tutor | New `tutor/` module. Reads twin state from `EngineClient`. Drawer in the workspace |
 | DC motor twin | New engine model + `twins/dcMotor/Scene.tsx` + YAML lab. **No core changes** |
 | Separate engine process + Redis | Replace `InProcessEngine` with `RedisEngineClient` |
-| Thermal bench / MQTT | `bridge/` service + device tables. The engine compares device vs sim |
+| Real-data mode (no hardware) | Measurement import (CSV, phyphox) as telemetry `source = device`, calibration job, residual chart; rename the `hardware` enum values to `real_data` |
 | Lab editor + AI drafts | UI writes the same `labs` / `lab_tasks` rows the YAML seed writes |

@@ -1,9 +1,11 @@
 # 08 — Backend API
 
-Three interfaces:
+Two interfaces:
 1. **REST** (`/api/...`) for all CRUD and actions. JSON, documented by FastAPI OpenAPI at `/api/docs`.
 2. **WebSocket** (`/ws/sessions/{id}`) for the live twin stream and controls.
-3. **MQTT** (`twinlab/dev/...`) between devices and the mqtt-bridge.
+
+No device interface: the project has no hardware (scope decision of 2026-10-05); real
+measurements arrive as file imports (§2, Real data).
 
 Plus **SSE** for tutor responses and internal **Redis** channels between processes.
 
@@ -55,7 +57,7 @@ Plus **SSE** for tutor responses and internal **Redis** channels between process
 ### Twins catalog
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
-| GET | `/api/twin-models` | any | Catalog: key, name, param/signal/input schema, supports_hardware |
+| GET | `/api/twin-models` | any | Catalog: key, name, param/signal/input schema, supports_real_data |
 | GET | `/api/twin-models/{key}` | any | One model incl. theory Markdown |
 | PATCH | `/api/twin-models/{key}` | A | Enable/disable, edit description |
 
@@ -115,14 +117,14 @@ Run start/stop/control goes over **WebSocket** (section 3), not REST.
 | GET | `/api/analytics/courses/{id}/tutor-topics?group_id=&days=7` | T | Clustered question topics + counts |
 | GET | `/api/analytics/assignments/{id}/live` | T | Active sessions snapshot (then WS `/ws/monitor/{assignment_id}` for updates) |
 
-### Devices
+### Real data (measurements, calibration)
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
-| GET | `/api/devices` | T, A | Devices + status + last seen |
-| POST | `/api/devices` | A | Register device → MQTT credentials shown once |
-| PATCH | `/api/devices/{id}` | A | Name, maintenance mode |
-| POST | `/api/devices/{id}/calibrate` | A | Start calibration run (async job) → `job_id` |
-| GET | `/api/devices/{id}/calibrations` | A | History with RMSE / R² |
+| POST | `/api/sessions/{id}/measurements` | S | Import a CSV (multipart `file` + column mapping: time, signal, unit, scale; `source_kind`: phyphox / lab / other) → measurement + preview |
+| GET | `/api/sessions/{id}/measurements` | S, T | Imported measurements of the session |
+| GET | `/api/measurements/{id}/series?signals=&max_points=` | S, T | Measured series with the twin's series for the same params (downsampled) |
+| POST | `/api/measurements/{id}/calibrate` | S, T | `{free_params: ["L", "b", "theta0"]}` → async job → calibration (params ± error, RMSE, R², residual flags) |
+| GET | `/api/measurements/{id}/calibrations` | S, T | History with fitted values and errors |
 | GET | `/api/runs/{id}/anomalies` | S, T | Anomalies of a run |
 | POST | `/api/anomalies/{id}/ack` | T | Acknowledge |
 
@@ -173,7 +175,7 @@ an `ack` / `error` with the same `req`. At most 20 control messages per second p
 | `session.closed` | `{status: "graded"\|"submitted"}`: the session was submitted (in any tab); its run has stopped and control is off |
 | `ack` / `error` | `{req}` / `{req, code, message}` |
 | `pong` | `{req}` |
-| *later* `run.metrics`, `anomaly`, `device.status` | Not in the MVP |
+| *later* `run.metrics`, `anomaly` | Not in the MVP |
 
 Error codes: `bad_message`, `read_only`, `too_fast`, `no_active_run`, `run_active`,
 `param_unknown`, `param_locked`, `param_not_live`, `param_invalid`.
@@ -228,28 +230,12 @@ plain `429` before the stream starts).
 **As implemented (Step 10):** `meta` = `{user_message_id, snapshot}` (the twin snapshot the tutor got);
 `token` = `{text}` (already passed through the answer-leak guard); `tool` = `{name:
 "propose_parameters", input: {changes, reason, live, needs_reset}}` (validated); `done` = `{message_id,
-stop: "end" | "max_tokens" | "refused" | "error", flagged, usage: {input, cached, output}}`. No
-`citation` events yet (they come with RAG). Applying a proposal sends `control.set` with
+stop: "end" | "max_tokens" | "refused" | "error", flagged, usage: {input, cached, output}}`.
+`citation` = `{n, document_id, title, page, heading}` for each course excerpt the answer cites as
+`[n]` (Step 11); messages in the history carry the same list as `citations`. Applying a proposal sends `control.set` with
 `via: "tutor"` over the WebSocket; the control event stores it.
 
-## 5. MQTT (devices ⇄ mqtt-bridge)
-
-Broker: Mosquitto, TLS on 8883 (or WSS 443 when only HTTPS is open). Each device has its own
-username/password. ACL: a device may only use `twinlab/dev/{its_id}/#`.
-
-| Topic | Direction | QoS | Retained | Payload |
-|-------|-----------|-----|----------|---------|
-| `twinlab/dev/{id}/status` | device → | 1 | yes | `"online"` / `"offline"` (LWT) |
-| `twinlab/dev/{id}/telemetry` | device → | 0 | no | `{"seq":1023,"ts":1763625300123,"T":41.81,"duty":0.62,"fan":0,"rssi":-58}` |
-| `twinlab/dev/{id}/cmd` | → device | 1 | no | `{"seq":88,"duty":0.62,"fan":0}` or `{"seq":89,"action":"safe_state"}` |
-| `twinlab/dev/{id}/ack` | device → | 1 | no | `{"seq":88,"ok":true}` / `{"seq":88,"ok":false,"err":"limit"}` |
-| `twinlab/dev/{id}/alarm` | device → | 1 | no | `{"code":"overtemp","T":70.4}` / `{"code":"sensor_error"}` |
-| `twinlab/dev/{id}/info` | device → | 1 | yes | `{"fw":"1.2.0","model":"thermal_chamber","sensor":"DS18B20"}` |
-
-Telemetry uses QoS 0 because it is high-rate and the latest value matters more than every value.
-Commands and alarms use QoS 1 (at least once, deduplicated by `seq`).
-
-## 6. Internal Redis channels
+## 5. Internal Redis channels
 
 | Key / channel | Type | Producer → consumer | Content |
 |---------------|------|---------------------|---------|
@@ -258,8 +244,5 @@ Commands and alarms use QoS 1 (at least once, deduplicated by `seq`).
 | `run:{id}:frames` | Pub/Sub | engine → api (WS gateway) | frames, metrics, anomalies |
 | `run:{id}:recent` | Stream (MAXLEN ~600) | engine | Last ~20 s of frames for reconnect |
 | `run:{id}:state` | Hash | engine | Latest values + metrics (read by the tutor) |
-| `dev:{id}:telemetry` | Pub/Sub | bridge → engine | device samples |
-| `dev:{id}:cmd` | Pub/Sub | engine → bridge | device commands |
-| `dev:{id}:lease` | String with TTL | api | Device reservation (session id) |
 | `arq:queue` | arq | api → ai-worker | ingest, grade, calibrate jobs |
 | `rl:{user}:{bucket}` | Counter with TTL | api | Rate limiting |
