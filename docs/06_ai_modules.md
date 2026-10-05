@@ -157,6 +157,16 @@ calls go back in one message.
 
 ## 3. RAG pipeline
 
+**As implemented (Step 11):** extraction with pypdf / python-docx / Markdown (PyMuPDF is AGPL);
+chunks of ~2000 characters (~500 tokens) with ~320 overlap; embeddings from OpenAI
+`text-embedding-3-small` at 1024 dimensions when a key is set, else an offline hashing embedder (a
+local bge-m3 server stays an option behind the same adapter); ingestion as an in-process background
+job. Retrieval as in §3.2, except the keyword side ORs the words with prefix matching
+(`websearch_to_tsquery` ANDs every word, which almost never matches a whole question). Citations as
+in §3.3, but done by the server: excerpts are numbered in a `<materials>` developer message, the model
+writes `[n]`, and the server turns the markers it used into `citation` events (OpenAI has no
+document-citation blocks).
+
 ### 3.1 Ingestion (ai-worker job)
 | Step | Detail |
 |------|--------|

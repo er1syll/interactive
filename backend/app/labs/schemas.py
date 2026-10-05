@@ -15,6 +15,7 @@ Progress = Literal["not_started", "in_progress", "submitted", "graded", "abandon
 class CourseBrief(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    id: uuid.UUID
     code: str
     title: str
 

@@ -37,3 +37,6 @@ blob-report/
 
 # Demo recordings (npm run e2e:demo)
 demo/
+
+# Uploaded course materials (local runs)
+backend/storage/

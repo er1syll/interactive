@@ -30,6 +30,13 @@ export const routes: RouteObject[] = [
             children: [
               { index: true, element: <RoleHome /> },
               {
+                // Course materials, opened from the tutor's sources and the course pages.
+                path: '/documents/:documentId',
+                lazy: async () => ({
+                  Component: (await import('../features/materials/DocumentViewerPage.tsx')).DocumentViewerPage,
+                }),
+              },
+              {
                 // Students see their own; teachers and admins see their groups'.
                 path: '/submissions/:submissionId',
                 lazy: async () => ({
@@ -70,6 +77,12 @@ export const routes: RouteObject[] = [
                     lazy: async () => ({
                       Component: (await import('../features/teacher/TeacherAssignmentsPage.tsx'))
                         .TeacherAssignmentsPage,
+                    }),
+                  },
+                  {
+                    path: '/t/materials',
+                    lazy: async () => ({
+                      Component: (await import('../features/materials/MaterialsPage.tsx')).MaterialsPage,
                     }),
                   },
                   {

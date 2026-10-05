@@ -253,14 +253,38 @@ _Goal: the tutor from [06 §2](06_ai_modules.md), working in the Lab 1 workspace
 - Frontend: tutor drawer in the workspace (context line, streamed Markdown + LaTeX, proposal cards,
   rating, hints and demo badges, remembers open state); the teacher reads the transcript on the
   submission page.
-- **Later (needs course materials):** RAG over PDFs (`search_course_materials`, citations),
-  `highlight_chart`, tutor-topic analytics, Redis-based limits.
+- **Later:** RAG over course materials (done in Step 11), `highlight_chart`, tutor-topic
+  analytics, Redis-based limits.
 
 **Status (done):** backend, frontend and an E2E test (with the demo model), then checked with the
 real `gpt-5-mini`: answers stream in ~4–8 s, use the live snapshot (run going, b = 0 → no damping),
 call `propose_parameters` (card "m: 1 → 2", applied after Reset), refuse to give or confirm a task's
 number in hints mode, and answer short messages in the course language. About 1.5–4k input and
 300–500 output tokens per question; a tool round reuses ~2k cached tokens.
+
+### Step 11 — Course materials for the tutor (RAG + citations)
+_Goal: the tutor answers from the teacher's own lecture notes and shows where it read it ([06 §3](06_ai_modules.md))._
+- Teacher page **Материалы**: upload PDF / DOCX / Markdown / text (≤ 20 MB) per course, see the
+  processing status, open, reindex, delete. Students see the ready ones on the lab page.
+- Ingestion as a background job in the API process (`app/core/jobs.py`; the ai-worker + Redis queue
+  comes later): extract text with page numbers (pypdf, python-docx), drop running headers / page
+  numbers / hyphenation, chunk ~500 tokens with ~80 overlap (characters ÷ 4, a new heading starts a
+  new chunk), embed, store in `document_chunks` (pgvector HNSW + `tsvector` 'simple', migration `0004`).
+  Unfinished uploads are picked up again after a restart.
+- Embeddings behind the adapter: OpenAI `text-embedding-3-small` shortened to 1024 dimensions when a
+  key is set, otherwise an offline hashing embedder (words + character trigrams). Vector search only
+  compares chunks embedded with the current model; the page offers "Reindex" when that changed.
+- Hybrid retrieval: vector + keyword (ORed words, crude prefix stemming) fused with RRF.
+- Tutor: the top 6 excerpts go with each question as a numbered `<materials>` developer message,
+  `search_course_materials` finds more; the model cites `[n]`; cited sources stream as `citation`
+  events and are stored (cited + everything retrieved, for retrieval hit@k). The leak guard skips
+  `[n]` markers. Sources open in an in-app viewer tab (PDF at the page; Markdown rendered).
+- Deviations from 06 §3: pypdf instead of PyMuPDF (AGPL), OpenAI / hashing embeddings instead of a
+  local bge-m3 server (no 2 GB model to run), in-process jobs instead of the ai-worker.
+
+**Status (done):** 249 backend, 84 frontend and 5 E2E tests. Checked with the real models: a lecture
+note (3 sections) indexed with OpenAI embeddings; "why doesn't the period depend on mass?" cited the
+"Математический маятник" section, "what about large angles?" quoted "Большие амплитуды" [1].
 
 ## 5. MVP acceptance checklist (the demo script)
 

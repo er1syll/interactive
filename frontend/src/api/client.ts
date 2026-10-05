@@ -70,16 +70,18 @@ function parseRetryAfter(value: string | null): number | null {
 /** Send a request with the access token, renewing it once on 401. */
 async function request(path: string, options: RequestOptions, accept: string): Promise<Response> {
   const { method = 'GET', body, signal, auth = true } = options
+  const isForm = body instanceof FormData
 
   const send = () => {
     const headers: Record<string, string> = { Accept: accept }
-    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    // A FormData body sets its own multipart Content-Type (with the boundary).
+    if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json'
     const token = useAuthStore.getState().token
     if (auth && token) headers.Authorization = `Bearer ${token}`
     return fetch(path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
       signal,
     })
   }
@@ -108,6 +110,26 @@ export async function openStream(path: string, options: RequestOptions = {}): Pr
   const response = await request(path, options, 'text/event-stream')
   if (!response.ok) throw await failure(response)
   return response
+}
+
+export interface FetchedFile {
+  blob: Blob
+  type: string
+  filename: string | null
+}
+
+/** Fetch a file the API serves (with the access token), e.g. to show it in the app. */
+export async function fetchFile(path: string, signal?: AbortSignal): Promise<FetchedFile> {
+  const response = await request(path, { signal }, '*/*')
+  if (!response.ok) throw await failure(response)
+  const disposition = response.headers.get('Content-Disposition') ?? ''
+  const encoded = /filename\*=utf-8''([^;]+)/i.exec(disposition)?.[1]
+  const plain = /filename="?([^";]+)"?/i.exec(disposition)?.[1]
+  return {
+    blob: await response.blob(),
+    type: (response.headers.get('Content-Type') ?? '').split(';')[0]!.trim(),
+    filename: encoded ? decodeURIComponent(encoded) : (plain ?? null),
+  }
 }
 
 /** Download a file the API serves (e.g. a run's telemetry CSV). */

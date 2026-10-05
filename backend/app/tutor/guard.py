@@ -49,6 +49,9 @@ class LeakGuard:
 
     def _check(self, match: re.Match[str]) -> str:
         raw = match.group(0)
+        text, start, end = match.string, match.start(), match.end()
+        if (start > 0 and text[start - 1] == "[") or text[end : end + 1] == "]":
+            return raw  # a citation marker such as [12] or [11, 12]
         if self.leaks(raw):
             self.masked += 1
             return MASK

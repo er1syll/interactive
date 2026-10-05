@@ -8,6 +8,7 @@ import { Badge } from '../../components/ui/Badge.tsx'
 import { Card, Notice, Spinner } from '../../components/ui/Feedback.tsx'
 import { errorMessage } from '../../lib/errors.ts'
 import { formatNumber } from '../../lib/format.ts'
+import { Sources } from './Sources.tsx'
 
 /** Read-only tutor chat of an attempt, for the teacher's review. */
 export function TutorTranscript({ conversationId }: { conversationId: string | null }) {
@@ -46,6 +47,9 @@ export function TutorTranscript({ conversationId }: { conversationId: string | n
               ) : (
                 <Markdown className="text-sm">{m.content || t('tutor.noAnswer')}</Markdown>
               )}
+              <div className="mt-1">
+                <Sources citations={m.citations} />
+              </div>
               {m.proposals.map((p, i) => (
                 <p key={i} className="mt-1 text-xs text-violet-800 dark:text-violet-300">
                   {t('tutor.proposal')}:{' '}

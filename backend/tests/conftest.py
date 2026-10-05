@@ -5,6 +5,7 @@ Default URL matches docker-compose (port 5433). CI sets TEST_DATABASE_URL.
 
 import asyncio
 import os
+import tempfile
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -19,6 +20,8 @@ os.environ["ENGINE_TIME_SCALE"] = "10"
 os.environ["WS_DISCONNECT_GRACE_S"] = "0.5"
 # Never call a paid LLM from tests, even if backend/.env has an API key.
 os.environ["LLM_PROVIDER"] = "fake"
+os.environ["EMBEDDING_PROVIDER"] = "hash"
+os.environ["STORAGE_DIR"] = tempfile.mkdtemp(prefix="twinlab-test-storage-")
 
 import asyncpg  # noqa: E402
 import httpx  # noqa: E402
@@ -103,7 +106,8 @@ async def _reset_activity() -> None:
     async with SessionLocal() as session:
         await session.execute(
             text(
-                "TRUNCATE tutor_messages, tutor_conversations, submission_answers, submissions, "
+                "TRUNCATE document_chunks, documents, tutor_messages, tutor_conversations, "
+                "submission_answers, submissions, "
                 "control_events, telemetry, "
                 "twin_runs, lab_sessions, lab_variants"
             )

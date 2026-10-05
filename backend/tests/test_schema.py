@@ -22,7 +22,7 @@ MVP_TABLES = {
     "submissions",
     "submission_answers",
 }
-TUTOR_TABLES = {"tutor_conversations", "tutor_messages"}
+TUTOR_TABLES = {"tutor_conversations", "tutor_messages", "documents", "document_chunks"}
 
 
 async def test_all_mvp_tables_exist():

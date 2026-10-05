@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { api, ApiError } from '../../api/client.ts'
 import { askTutor } from '../../api/tutor.ts'
+import { Sources } from './Sources.tsx'
 import type { Conversation, Proposal, SessionOut, TutorMessage } from '../../api/types.ts'
 import { Markdown } from '../../components/Markdown.tsx'
 import { Badge } from '../../components/ui/Badge.tsx'
@@ -17,7 +18,7 @@ import type { LiveRun } from '../../stores/liveStore.ts'
 const OPEN_KEY = 'twinlab.tutor.open'
 const MAX_QUESTION = 2000
 
-type ChatMessage = Pick<TutorMessage, 'role' | 'content' | 'proposals' | 'flagged' | 'rating'> & {
+type ChatMessage = Pick<TutorMessage, 'role' | 'content' | 'proposals' | 'citations' | 'flagged' | 'rating'> & {
   id: number | string
 }
 
@@ -137,8 +138,8 @@ function TutorPanel({
     const pendingId = `pending-${Date.now()}`
     setMessages((m) => [
       ...m,
-      { id: `q-${pendingId}`, role: 'user', content, proposals: [], flagged: false, rating: null },
-      { id: pendingId, role: 'assistant', content: '', proposals: [], flagged: false, rating: null },
+      { id: `q-${pendingId}`, role: 'user', content, proposals: [], citations: [], flagged: false, rating: null },
+      { id: pendingId, role: 'assistant', content: '', proposals: [], citations: [], flagged: false, rating: null },
     ])
     const update = (change: (m: ChatMessage) => ChatMessage) =>
       setMessages((all) => all.map((m) => (m.id === pendingId ? change(m) : m)))
@@ -151,6 +152,7 @@ function TutorPanel({
         (event) => {
           if (event.event === 'token') update((m) => ({ ...m, content: m.content + event.data.text }))
           else if (event.event === 'tool') update((m) => ({ ...m, proposals: [...m.proposals, event.data.input] }))
+          else if (event.event === 'citation') update((m) => ({ ...m, citations: [...m.citations, event.data] }))
           else if (event.event === 'error') setNotice(t(`tutor.errors.${event.data.code}`, { defaultValue: t('tutor.errors.llm_unavailable') }))
           else if (event.event === 'done')
             update((m) => ({ ...m, id: event.data.message_id, flagged: event.data.flagged }))
@@ -225,6 +227,7 @@ function TutorPanel({
         {run && ` · ${Object.entries(run.params).filter(([k]) => !session.variant.locked.includes(k)).map(([k, v]) => `${k} = ${formatNumber(v, i18n.language)}`).join(', ')}`}
         {' · '}
         {t('tutor.finishedRuns', { count: finished })}
+        {chat && chat.materials > 0 && ` · ${t('tutor.materials', { count: chat.materials })}`}
       </p>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4" aria-live="polite">
@@ -267,6 +270,7 @@ function TutorPanel({
                 <p className="text-sm text-slate-500 italic">{t('tutor.noAnswer')}</p>
               )}
               {message.flagged && <p className="text-xs text-amber-700 dark:text-amber-400">{t('tutor.masked')}</p>}
+              <Sources citations={message.citations} />
               {message.proposals.map((proposal, index) => {
                 const key = `${message.id}:${index}`
                 return (

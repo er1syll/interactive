@@ -45,9 +45,12 @@ Plus **SSE** for tutor responses and internal **Redis** channels between process
 | GET/POST | `/api/courses/{id}/modules` | T | Modules |
 | GET/POST | `/api/courses/{id}/skills` | T | Skills (+ BKT params) |
 | PUT | `/api/skills/{id}/prerequisites` | T | Set prerequisite list (cycle check) |
-| POST | `/api/courses/{id}/documents` | T | Upload material (multipart) → `202` + document (status `uploaded`) |
-| GET | `/api/courses/{id}/documents` | S, T | List materials + status |
-| GET | `/api/documents/{id}/file` | S, T | Download/view file (`#page=` supported by viewer) |
+| GET | `/api/courses` | S, T | Courses the caller teaches (`role: teacher`) or studies (`role: student`), with the number of materials |
+| POST | `/api/courses/{id}/documents` | T | Upload material (multipart `file`, optional `title`; PDF/DOCX/MD/TXT ≤ 20 MB) → `202` + document (status `uploaded`), processed in the background. 413 too big, 415 wrong type, 422 empty |
+| GET | `/api/courses/{id}/documents` | S, T | List materials + status (`uploaded/processing/ready/failed`, `error`, `pages`, `chunks`, `needs_reindex`); students see ready ones |
+| GET | `/api/documents/{id}/file` | S, T | The file, inline (the app's viewer opens PDFs at `#page=`) |
+| POST | `/api/documents/{id}/reprocess` | T | Index again (after a failure or an embedding-model change) → `202` |
+| DELETE | `/api/documents/{id}` | T | Remove the material and its chunks → `204` |
 
 ### Twins catalog
 | Method | Path | Role | Description |

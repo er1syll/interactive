@@ -64,3 +64,10 @@ def test_nothing_is_lost_while_buffering():
 def test_without_expected_values_nothing_is_masked():
     out, masked = run(["T = 2.106 s"], expected=[])
     assert masked == 0 and out == "T = 2.106 s"
+
+
+def test_citation_markers_are_not_answers():
+    # 18 is an expected value (±0.9), but "[18]" and "[17, 18]" are sources, not numbers.
+    out, masked = run(["См. [18] и [17, 18], а рост ", "на 18 % проверьте сами."])
+    assert masked == 1
+    assert out == f"См. [18] и [17, 18], а рост на {MASK} % проверьте сами."

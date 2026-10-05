@@ -14,6 +14,7 @@ import { Button } from '../../components/ui/Button.tsx'
 import { Card, Loading, Notice, Spinner } from '../../components/ui/Feedback.tsx'
 import { errorMessage } from '../../lib/errors.ts'
 import { formatDateTime, formatNumber, formatRelative } from '../../lib/format.ts'
+import { CourseMaterials } from '../materials/CourseMaterials.tsx'
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -160,6 +161,8 @@ export function LabIntroPage() {
               </ul>
             </Card>
           )}
+
+          <CourseMaterials courseId={assignment.course.id} />
 
           <Card>
             <h2 className="mb-2 font-semibold">{t('lab.yourVariant')}</h2>

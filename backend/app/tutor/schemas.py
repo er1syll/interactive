@@ -34,11 +34,22 @@ class ProposalOut(BaseModel):
     """Applied with Reset (or the next Start)."""
 
 
+class CitationOut(BaseModel):
+    n: int
+    """The [n] marker in the answer."""
+    document_id: uuid.UUID
+    title: str
+    page: int | None
+    heading: str | None
+
+
 class TutorMessageOut(BaseModel):
     id: int
     role: TutorRole
     content: str
     proposals: list[ProposalOut]
+    citations: list[CitationOut]
+    """Course materials the answer cites."""
     flagged: bool
     """The answer-leak guard hid a number in this answer."""
     rating: int | None
@@ -56,6 +67,9 @@ class TutorMessageOut(BaseModel):
                 for call in calls
                 if call.get("name") == "propose_parameters" and call.get("result", {}).get("ok")
             ],
+            citations=[
+                CitationOut.model_validate(c) for c in (message.citations or {}).get("cited", [])
+            ],
             flagged=message.flagged,
             rating=message.rating,
             created_at=message.created_at,
@@ -70,4 +84,6 @@ class ConversationOut(BaseModel):
     """"openai", or "fake" (demo answers when no API key is configured)."""
     guard_active: bool
     """Hints mode before the due date: numbers matching an answer are hidden."""
+    materials: int
+    """Ready course materials the tutor searches."""
     messages: list[TutorMessageOut]

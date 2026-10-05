@@ -11,6 +11,7 @@ from app.core.security import Role
 __all__ = [
     "ActorType",
     "ControlKind",
+    "DocumentStatus",
     "LabMode",
     "LabStatus",
     "Locale",
@@ -107,6 +108,13 @@ class ControlKind(StrEnum):
     SET_INPUT = "set_input"
     INJECT_FAULT = "inject_fault"
     DEVICE_CMD = "device_cmd"
+
+
+class DocumentStatus(StrEnum):
+    UPLOADED = "uploaded"
+    PROCESSING = "processing"
+    READY = "ready"
+    FAILED = "failed"
 
 
 class SubmissionStatus(StrEnum):

@@ -86,9 +86,10 @@ Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 w
 
 ## Run locally
 
-Current state: **MVP done (Steps 0–9) + Step 10, the AI tutor**: the full student and teacher
-flow, covered by end-to-end browser tests and a load check, plus an AI tutor in the workspace
-that sees the live twin, gives hints (not answers) and proposes experiments. A student opens Lab 1 and runs
+Current state: **MVP done (Steps 0–9) + Step 10, the AI tutor + Step 11, course materials**: the
+full student and teacher flow, covered by end-to-end browser tests and a load check, plus an AI
+tutor in the workspace that sees the live twin, gives hints (not answers), proposes experiments,
+and answers from the teacher's uploaded lecture notes with clickable sources. A student opens Lab 1 and runs
 the pendulum on the server: 3D view (60 fps, with a 2D fallback), a scrolling live chart,
 controls generated from the parameter schema (damping changes live, other values on Reset),
 start/pause/resume/stop/reset, run results with CSV export, and tasks whose answers save as
@@ -172,6 +173,12 @@ in the drawer). For real answers put your OpenAI key into `backend/.env` (gitign
 ```bash
 echo "OPENAI_API_KEY=<your key>" >> backend/.env
 ```
+**Course materials.** Teachers upload lecture notes or lab manuals (PDF, DOCX, Markdown, text) on
+the **Материалы** page; the tutor then searches them for every question and cites them as [1], [2].
+With an OpenAI key the materials are embedded with `text-embedding-3-small`; without one an offline
+embedder is used (switching later: press "Переиндексировать"). Files live in `backend/storage/`
+(a Docker volume in containers).
+
 Only `backend/.env` holds the key: `backend/.env.example` is committed, so never put it there.
 Optional: `OPENAI_MODEL` (default `gpt-5-mini`), `TUTOR_MESSAGES_PER_HOUR` (default 30); see
 `backend/.env.example`. Tests and E2E runs never call OpenAI. With `gpt-5-mini` one question

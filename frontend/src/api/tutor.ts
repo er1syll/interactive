@@ -1,11 +1,12 @@
 import { openStream } from './client.ts'
-import type { Proposal } from './types.ts'
+import type { Citation, Proposal } from './types.ts'
 
 /** Events of POST /api/tutor/conversations/{id}/messages (docs/08_backend_api.md §4). */
 export type TutorEvent =
   | { event: 'meta'; data: { user_message_id: number; snapshot: TwinSnapshot } }
   | { event: 'token'; data: { text: string } }
   | { event: 'tool'; data: { name: 'propose_parameters'; input: Proposal } }
+  | { event: 'citation'; data: Citation }
   | { event: 'error'; data: { code: 'llm_unavailable' | 'refused' | string; message: string } }
   | {
       event: 'done'

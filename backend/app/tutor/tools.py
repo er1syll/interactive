@@ -3,13 +3,16 @@
 - ``get_run_metrics``: results of the student's finished runs (read-only).
 - ``propose_parameters``: suggests new values; the student sees a card and decides.
   Values are checked against the twin's parameter schema before the card is shown.
+- ``search_course_materials``: more excerpts from the course's materials (only when
+  the course has materials).
 
-Course-material search and chart highlights come later (RAG step).
+Chart highlights come later.
 """
 
 from __future__ import annotations
 
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from sqlalchemy import select
@@ -23,9 +26,28 @@ from app.models.enums import RunStatus
 MAX_RUNS = 10
 
 
-def tool_specs(model_cls: type[TwinModel], locked: list[str]) -> list[ToolSpec]:
+SEARCH_SPEC = ToolSpec(
+    name="search_course_materials",
+    description=(
+        "Search this course's materials (lecture notes, lab manuals) for something the "
+        "excerpts you already have don't cover. Returns new numbered excerpts to cite as [n]."
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "query": {"type": "string", "description": "What to look for, in a few words."}
+        },
+        "required": ["query"],
+        "additionalProperties": False,
+    },
+)
+
+
+def tool_specs(
+    model_cls: type[TwinModel], locked: list[str], *, materials: bool = False
+) -> list[ToolSpec]:
     changeable = [name for name in model_cls.param_schema["properties"] if name not in locked]
-    return [
+    specs = [
         ToolSpec(
             name="get_run_metrics",
             description=(
@@ -74,6 +96,7 @@ def tool_specs(model_cls: type[TwinModel], locked: list[str]) -> list[ToolSpec]:
             },
         ),
     ]
+    return [*specs, SEARCH_SPEC] if materials else specs
 
 
 class TutorTools:
@@ -86,8 +109,10 @@ class TutorTools:
         model_cls: type[TwinModel],
         locked: list[str],
         base_params: dict[str, float],
+        search: Callable[[str], Awaitable[dict[str, Any]]] | None = None,
     ) -> None:
         self.session_id = session_id
+        self.search = search
         self.model_cls = model_cls
         self.locked = locked
         self.base_params = base_params
@@ -98,6 +123,8 @@ class TutorTools:
             return await self.run_metrics(arguments.get("which") == "all")
         if name == "propose_parameters":
             return self.propose(arguments.get("changes"), str(arguments.get("reason", "")))
+        if name == "search_course_materials" and self.search is not None:
+            return await self.search(str(arguments.get("query", "")))
         return {"ok": False, "error": f"unknown tool {name!r}"}
 
     async def run_metrics(self, all_runs: bool) -> dict[str, Any]:

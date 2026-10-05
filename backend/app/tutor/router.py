@@ -20,7 +20,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from twinlab_engine import MODELS
@@ -33,12 +33,15 @@ from app.core.deps import CurrentUser, SessionDep
 from app.core.ratelimit import SlidingWindowLimiter
 from app.labs.access import AssignmentContext, get_session_for, not_found
 from app.llm import LLM, ChatMessage, LLMError, TextDelta, ToolActivity, TurnEnd
-from app.models import LabSession, LabVariant, TutorConversation, TutorMessage, User
-from app.models.enums import TaskType, TutorMode, TutorRole
+from app.llm.embeddings import Embedder
+from app.models import Document, LabSession, LabVariant, TutorConversation, TutorMessage, User
+from app.models.enums import DocumentStatus, TaskType, TutorMode, TutorRole
+from app.rag.search import search
 from app.twins.live import LiveRegistry
 
 from .context import lab_context, render_snapshot, twin_snapshot
 from .guard import LeakGuard
+from .materials import MaterialSearch, Sources, render_materials
 from .prompts import instructions
 from .schemas import AskIn, ConversationOut, OpenConversationIn, RatingIn, TutorMessageOut
 from .tools import TutorTools, tool_specs
@@ -76,6 +79,15 @@ async def _conversation_for(
     return conversation, lab_session, ctx
 
 
+async def _ready_materials(session: AsyncSession, course_id: uuid.UUID) -> int:
+    count = await session.scalar(
+        select(func.count())
+        .select_from(Document)
+        .where(Document.course_id == course_id, Document.status == DocumentStatus.READY)
+    )
+    return count or 0
+
+
 async def _conversation_out(
     session: AsyncSession,
     conversation: TutorConversation,
@@ -97,6 +109,7 @@ async def _conversation_out(
         tutor_mode=mode,
         provider=provider,
         guard_active=guard,
+        materials=await _ready_materials(session, conversation.course_id),
         messages=[TutorMessageOut.of(m) for m in messages],
     )
 
@@ -196,6 +209,7 @@ class _Question:
     guard: LeakGuard | None
     cache_key: str
     user_key: str
+    sources: Sources = field(default_factory=Sources)
     calls: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -215,7 +229,7 @@ async def ask(
     user: CurrentUser,
     session: SessionDep,
 ) -> StreamingResponse:
-    """Ask the tutor. Events: ``meta``, ``token``, ``tool``, ``error``, ``done``."""
+    """Ask the tutor. Events: ``meta``, ``token``, ``tool``, ``citation``, ``error``, ``done``."""
     settings = get_settings()
     conversation, lab_session, ctx = await _conversation_for(session, user, conversation_id)
     if conversation.user_id != user.id:
@@ -258,6 +272,16 @@ async def ask(
         for m in reversed(history)
         if m.content
     ]
+    # Course materials matching the question, numbered for [n] citations.
+    sources = Sources()
+    embedder: Embedder = request.app.state.embedder
+    materials = await _ready_materials(session, conversation.course_id)
+    if materials:
+        hits = await search(
+            session, embedder, conversation.course_id, body.content, settings.rag_top_k
+        )
+        if found := sources.add(hits):
+            messages += [ChatMessage("developer", render_materials(found))]
     messages += [ChatMessage("developer", render_snapshot(snapshot))]
     messages += [ChatMessage("user", body.content)]
 
@@ -288,12 +312,17 @@ async def ask(
         messages=messages,
         snapshot=snapshot,
         tools=TutorTools(
-            session_id=lab_session.id, model_cls=model_cls, locked=locked, base_params=base_params
+            session_id=lab_session.id,
+            model_cls=model_cls,
+            locked=locked,
+            base_params=base_params,
+            search=MaterialSearch(conversation.course_id, embedder, sources) if materials else None,
         ),
-        specs=tool_specs(model_cls, locked),
+        specs=tool_specs(model_cls, locked, materials=bool(materials)),
         guard=guard,
         cache_key=f"twinlab-tutor-{ctx.lab.id}",
         user_key=hashlib.sha256(f"twinlab:{user.id}".encode()).hexdigest()[:32],
+        sources=sources,
     )
     return StreamingResponse(
         _answer(question, _llm(request), live),
@@ -344,7 +373,10 @@ async def _answer(q: _Question, llm: LLM, live: LiveRegistry) -> AsyncIterator[s
         live.spawn(_save(q, llm, "".join(sent), end), name=f"tutor-save-{q.conversation_id}")
         raise
 
-    message_id = await _save(q, llm, "".join(sent), end)
+    content = "".join(sent)
+    for source in q.sources.cited(content):
+        yield _sse("citation", source.citation())
+    message_id = await _save(q, llm, content, end)
     if error:
         yield _sse("error", {"code": error, "message": "The tutor is not available right now."})
     elif end is not None and end.stop == "refused":
@@ -374,6 +406,14 @@ async def _save(q: _Question, llm: LLM, content: str, end: TurnEnd | None) -> in
             content=content,
             tool_calls={"calls": q.calls, "stop": end.stop if end else "error"},
             twin_snapshot=q.snapshot,
+            citations=(
+                {
+                    "cited": [s.citation() for s in q.sources.cited(content)],
+                    "retrieved": q.sources.retrieved(),
+                }
+                if q.sources.items
+                else None
+            ),
             model=end.model if end else llm.model,
             input_tokens=end.usage.input_tokens if end else None,
             output_tokens=end.usage.output_tokens if end else None,

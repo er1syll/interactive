@@ -50,9 +50,14 @@ export function Layout() {
                 {t('nav.myLabs')}
               </NavLink>
             ) : (
-              <NavLink to="/t/assignments" className={navClass}>
-                {t('nav.assignments')}
-              </NavLink>
+              <>
+                <NavLink to="/t/assignments" className={navClass}>
+                  {t('nav.assignments')}
+                </NavLink>
+                <NavLink to="/t/materials" className={navClass}>
+                  {t('nav.materials')}
+                </NavLink>
+              </>
             )}
           </nav>
           <div className="ml-auto flex items-center gap-3">

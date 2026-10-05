@@ -21,6 +21,7 @@ const CHAT: Conversation = {
   tutor_mode: 'hints',
   provider: 'fake',
   guard_active: true,
+  materials: 0,
   messages: [],
 }
 
@@ -85,6 +86,33 @@ describe('TutorDrawer', () => {
     expect(onApply).toHaveBeenCalledWith(PROPOSAL)
     expect(screen.getByText(/Applied/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Helpful answer' })).toBeInTheDocument()
+  })
+
+  it('lists the cited course materials as links to the viewer', async () => {
+    const citation = { n: 1, document_id: 'd1', title: 'Lecture 3', page: 12, heading: 'Pendulum' }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url === '/api/tutor/conversations'
+            ? jsonResponse({ ...CHAT, materials: 2 }, 201)
+            : sseResponse([
+                'event: token\ndata: {"text": "It does not depend on mass [1]."}\n\n',
+                `event: citation\ndata: ${JSON.stringify(citation)}\n\n`,
+                'event: done\ndata: {"message_id": 3, "stop": "end", "flagged": false, "usage": {}}\n\n',
+              ]),
+        ),
+      ),
+    )
+    renderDrawer()
+    fireEvent.click(screen.getByRole('button', { name: /AI tutor/ }))
+    expect(await screen.findByText(/course materials: 2/)).toBeInTheDocument()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Ask about the lab…' }), { target: { value: 'Mass?' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+
+    const source = await screen.findByRole('link', { name: '[1] Lecture 3, p. 12 — Pendulum' })
+    expect(source).toHaveAttribute('href', '/documents/d1?title=Lecture+3&page=12')
+    expect(source).toHaveAttribute('target', '_blank')
   })
 
   it('explains the hourly limit', async () => {

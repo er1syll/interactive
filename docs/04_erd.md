@@ -534,7 +534,9 @@ MVP tables (no `skills`, `devices`, `calibrations`, `anomalies`, `skill_mastery`
 no `skill_id` / `device_id` columns until those tables exist). CI runs `alembic check` so the models
 and migrations can't drift apart. `0003` (Step 10) adds `tutor_conversations` (one per lab session,
 `session_id` unique) and `tutor_messages`, with an extra `rating smallint` (−1 / 1) for the
-students' thumbs, used in the tutor evaluation.
+students' thumbs, used in the tutor evaluation. `0004` (Step 11) adds `documents` (plus `filename`,
+`size_bytes`, `chunks`, `embedding_model`, the model that indexed it) and `document_chunks` with
+`embedding vector(1024)` (HNSW, cosine) and a generated `tsv` column (`to_tsvector('simple', …)`, GIN).
 
 Alembic, one migration per feature. The first migration enables the extensions:
 ```sql

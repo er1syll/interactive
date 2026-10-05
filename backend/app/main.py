@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import FastAPI
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from . import __version__, health
@@ -17,10 +18,14 @@ from .assessment.submissions import router as submissions_router
 from .auth.router import router as auth_router
 from .core.config import get_settings
 from .core.db import SessionLocal, engine
+from .core.jobs import BackgroundJobs
 from .labs.router import router as assignments_router
 from .llm import build_llm
-from .models import TwinRun
-from .models.enums import RunStatus
+from .llm.embeddings import build_embedder
+from .models import Document, TwinRun
+from .models.enums import DocumentStatus, RunStatus
+from .rag.ingest import process_document
+from .rag.router import router as materials_router
 from .sessions.router import router as sessions_router
 from .sessions.ws import router as sessions_ws_router
 from .tutor.router import router as tutor_router
@@ -48,11 +53,38 @@ async def mark_interrupted_runs() -> None:
         log.warning("database unavailable at startup; skipped marking interrupted runs")
 
 
+async def resume_unfinished_documents(app: FastAPI) -> None:
+    """Uploads that a restart interrupted are processed again."""
+    try:
+        async with SessionLocal() as db:
+            ids = list(
+                await db.scalars(
+                    select(Document.id).where(
+                        Document.status.in_([DocumentStatus.UPLOADED, DocumentStatus.PROCESSING])
+                    )
+                )
+            )
+    except (SQLAlchemyError, OSError):
+        return
+    storage = get_settings().storage_dir
+    for document_id in ids:
+        app.state.jobs.spawn(
+            process_document(document_id, app.state.embedder, storage),
+            name=f"ingest-{document_id}",
+        )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await mark_interrupted_runs()
+    await resume_unfinished_documents(app)
     yield
     await app.state.live.shutdown()
+    try:
+        async with asyncio.timeout(10):
+            await app.state.jobs.wait()
+    except TimeoutError:
+        log.warning("shutting down with document processing still running")
     await engine.dispose()
 
 
@@ -75,6 +107,8 @@ def create_app() -> FastAPI:
         settings,
     )
     app.state.llm = build_llm(settings)
+    app.state.embedder = build_embedder(settings)
+    app.state.jobs = BackgroundJobs()
     for router in (
         health.router,
         auth_router,
@@ -86,6 +120,7 @@ def create_app() -> FastAPI:
         sessions_ws_router,
         runs_router,
         tutor_router,
+        materials_router,
     ):
         app.include_router(router)
     return app

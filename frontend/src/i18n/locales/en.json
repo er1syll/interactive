@@ -32,7 +32,8 @@
     "label": "Main menu",
     "myLabs": "My labs",
     "assignments": "Assignments",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "materials": "Materials"
   },
   "roles": {
     "student": "Student",
@@ -59,7 +60,10 @@
     "notOpen": "This assignment is not open yet.",
     "noHardware": "Real bench mode is not available yet.",
     "sessionClosed": "This attempt has already been submitted.",
-    "tutorOff": "The AI tutor is off for this assignment."
+    "tutorOff": "The AI tutor is off for this assignment.",
+    "fileTooLarge": "The file is too large (20 MB max).",
+    "fileType": "Upload a PDF, DOCX, Markdown or text file.",
+    "fileEmpty": "The file is empty."
   },
   "dashboard": {
     "title": "My labs",
@@ -291,7 +295,45 @@
       "limit": "Too many questions. Try again in {{minutes}} min.",
       "llm_unavailable": "The tutor is not available right now. Try again later.",
       "refused": "The tutor can't help with that. Ask your teacher."
-    }
+    },
+    "sources": "Sources",
+    "page": "p. {{page}}",
+    "materials": "course materials: {{count}}"
+  },
+  "materials": {
+    "title": "Course materials",
+    "subtitle": "The AI tutor searches these files and cites them.",
+    "noCourses": "You don't teach any course yet.",
+    "course": "Course",
+    "upload": "Upload a material",
+    "uploadHint": "PDF, DOCX, Markdown or text, up to 20 MB. Scans without a text layer won't work.",
+    "file": "File",
+    "titleLabel": "Title (optional)",
+    "titlePlaceholder": "e.g. Lecture 3. Oscillations",
+    "uploadButton": "Upload",
+    "empty": "No materials yet. Upload lecture notes or a lab manual: the tutor will cite them.",
+    "name": "Material",
+    "size": "Size",
+    "status": "Status",
+    "added": "Added",
+    "actions": "Actions",
+    "status_uploaded": "queued",
+    "status_processing": "processing",
+    "status_ready": "ready",
+    "status_failed": "failed",
+    "needsReindex": "Indexed with another model: reindex it.",
+    "open": "Open",
+    "reprocess": "Reindex",
+    "delete": "Delete",
+    "confirmDelete": "Really delete?",
+    "forStudents": "Course materials",
+    "forStudentsHint": "The AI tutor cites these materials.",
+    "pages_one": "{{count}} page",
+    "pages_other": "{{count}} pages",
+    "chunks_one": "{{count}} chunk",
+    "chunks_other": "{{count}} chunks",
+    "noPreview": "This format can't be shown in the browser: download the file.",
+    "download": "Download"
   },
   "teacher": {
     "assignmentsTitle": "Assignments",

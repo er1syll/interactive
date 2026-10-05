@@ -26,6 +26,20 @@ body {
 .markdown :where(strong) {
   font-weight: 600;
 }
+.markdown :where(h1, h2, h3, h4) {
+  margin-block: 1rem 0.5rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.markdown :where(h1) {
+  font-size: 1.5em;
+}
+.markdown :where(h2) {
+  font-size: 1.25em;
+}
+.markdown :where(h3, h4) {
+  font-size: 1.1em;
+}
 .markdown :where(code) {
   border-radius: 0.25rem;
   background: rgb(148 163 184 / 0.15);

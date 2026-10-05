@@ -35,6 +35,8 @@ os.environ.update(
     SEED_PASSWORD=PASSWORD,
     APP_ENV="development",
     LLM_PROVIDER=os.environ.get("E2E_LLM_PROVIDER", "fake"),
+    EMBEDDING_PROVIDER=os.environ.get("E2E_EMBEDDING_PROVIDER", "hash"),
+    STORAGE_DIR=os.environ.get("E2E_STORAGE_DIR", str(BACKEND_DIR / "storage" / "e2e")),
 )
 sys.path.insert(0, str(BACKEND_DIR))
 

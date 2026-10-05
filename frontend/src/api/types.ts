@@ -22,6 +22,9 @@ export type SubmitIn = Schemas['SubmitIn']
 export type Conversation = Schemas['ConversationOut']
 export type TutorMessage = Schemas['TutorMessageOut']
 export type Proposal = Schemas['ProposalOut']
+export type Citation = Schemas['CitationOut']
+export type Course = Schemas['CourseOut']
+export type MaterialDocument = Schemas['DocumentOut']
 
 /** One entry of a twin's ``param_schema.properties`` (a small JSON Schema). */
 export interface ParamSpec {

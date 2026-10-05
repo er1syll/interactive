@@ -83,6 +83,12 @@ class FakeLLM:
             "Hint: time several full swings on the $\\theta(t)$ chart and compare the period "
             "with $T_0 = 2\\pi\\sqrt{L/g}$."
         )
+        if any(m.role == "developer" and "<materials>" in m.content for m in messages):
+            text += (
+                " Подробнее — в материалах курса [1]."
+                if russian
+                else (" More in the course materials [1].")
+            )
         propose = next((t for t in tools if t.name == "propose_parameters"), None)
         names = (
             propose.parameters["properties"]["changes"]["items"]["properties"]["name"]["enum"]

@@ -51,6 +51,16 @@ class Settings(BaseSettings):
     tutor_history_messages: int = 20
     """Previous messages of the conversation sent with each question."""
 
+    # Course materials for the tutor (RAG, docs/06_ai_modules.md §3)
+    storage_dir: Path = BACKEND_DIR / "storage"
+    """Uploaded files live here (a Docker volume in containers)."""
+    max_upload_mb: int = 20
+    embedding_provider: Literal["auto", "openai", "hash"] = "auto"
+    """auto: OpenAI embeddings when OPENAI_API_KEY is set, else the offline hashing embedder."""
+    openai_embedding_model: str = "text-embedding-3-small"
+    rag_top_k: int = 6
+    """Excerpts given to the tutor with each question."""
+
     @model_validator(mode="after")
     def _real_secret_in_production(self) -> Settings:
         if self.app_env == "production" and (
@@ -58,6 +68,12 @@ class Settings(BaseSettings):
         ):
             raise ValueError("JWT_SECRET must be a random string of 32+ characters in production")
         return self
+
+    @property
+    def embedding_backend(self) -> Literal["openai", "hash"]:
+        if self.embedding_provider == "auto":
+            return "openai" if self.openai_api_key else "hash"
+        return self.embedding_provider
 
     @property
     def llm_backend(self) -> Literal["openai", "fake"]:
