@@ -226,19 +226,26 @@ Layout and components from [07 §4.1, §5](07_frontend.md):
 - Optional: deploy to a VPS with Caddy (reuse the kz_quiz `deploy/` setup).
 - Record a 2-minute demo video and show it to the supervisor at **M3**.
 
+**Status (done):** Playwright E2E (`frontend/e2e/`, `npm run e2e`, also in CI) covers the
+student path and the teacher table on a throwaway database. The Docker stack was built from
+scratch in a separate compose project (`-p`, own volumes and ports) and passed the same E2E
+tests. Load check: 20 and 50 concurrent runs hold 30 frames/s ([11_load_check.md](11_load_check.md));
+it found a memory spike on mass login (parallel argon2), now capped. `npm run e2e:demo`
+records the flow as video, the base for the M3 demo. The VPS deploy is still optional.
+
 ## 5. MVP acceptance checklist (the demo script)
 
-- [ ] `./scripts/dev.sh` (or `docker compose up` + seed) gives a working system from scratch
-- [ ] Student logs in (RU or EN) and sees "Lab 1. Period of a pendulum" with a deadline
-- [ ] Two students get **different** L / θ₀ values
-- [ ] Run: the 3D pendulum swings smoothly, the θ/ω chart updates live
-- [ ] Damping changes live. L is locked by the variant
-- [ ] Stop: the measured period appears in the metrics
-- [ ] Answers auto-save. After a page reload the drafts are still there
-- [ ] Submit: per-task correct/incorrect + total score, checked against **that student's** variant
-- [ ] Teacher sees the submissions table and opens one submission
-- [ ] Telemetry of a run downloads as CSV
-- [ ] CI green. Engine and grading tests pass
+- [x] `./scripts/dev.sh` (or `docker compose up` + seed) gives a working system from scratch
+- [x] Student logs in (RU or EN) and sees "Lab 1. Period of a pendulum" with a deadline
+- [x] Two students get **different** L / θ₀ values
+- [x] Run: the 3D pendulum swings smoothly, the θ/ω chart updates live
+- [x] Damping changes live. L is locked by the variant
+- [x] Stop: the measured period appears in the metrics
+- [x] Answers auto-save. After a page reload the drafts are still there
+- [x] Submit: per-task correct/incorrect + total score, checked against **that student's** variant
+- [x] Teacher sees the submissions table and opens one submission
+- [x] Telemetry of a run downloads as CSV
+- [ ] CI green (all checks pass locally; confirm the new E2E job in GitHub Actions). Engine and grading tests pass
 
 ## 6. Order of work (suggested calendar)
 

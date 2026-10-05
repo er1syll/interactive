@@ -17,6 +17,9 @@ htmlcov/
 node_modules/
 dist/
 *.tsbuildinfo
+test-results/
+playwright-report/
+blob-report/
 
 # Secrets and local config
 .env
@@ -31,3 +34,6 @@ dist/
 
 # Local Claude Code / preview config
 .claude/
+
+# Demo recordings (npm run e2e:demo)
+demo/

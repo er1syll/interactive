@@ -68,6 +68,7 @@ grading for teachers, and learning analytics that pick each student's next step.
 | 8 | [docs/08_backend_api.md](docs/08_backend_api.md) | REST endpoints, WebSocket protocol, MQTT topics |
 | 9 | [docs/09_thesis_structure.md](docs/09_thesis_structure.md) | Thesis chapter outline, novelty, experiment and evaluation plan |
 | 10 | [docs/10_mvp_plan.md](docs/10_mvp_plan.md) | Step-by-step plan to the MVP (M3): scope, shortcuts, 9 steps, acceptance checklist |
+| 11 | [docs/11_load_check.md](docs/11_load_check.md) | Load check: 20 and 50 concurrent live runs, frame timing, CPU and memory |
 
 Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 when building.
 
@@ -80,12 +81,13 @@ Read order for a first pass: README → 01 → 02 → 03 → 05. Then 04/07/08 w
 | `backend/` | FastAPI app (`app/`), Alembic migrations, seed data (`seed_data/`), tests |
 | `frontend/` | React + Vite + TypeScript + Tailwind SPA |
 | `notebooks/` | Model validation notebooks; `figures/` holds PNGs for the thesis |
-| `scripts/` | `dev.sh` local launcher |
+| `scripts/` | `dev.sh` local launcher, `ws_client.py` (a live run from the terminal), `e2e_server.py` (API on a throwaway database for E2E tests), `load_test.py` |
 | `docker-compose.yml` | PostgreSQL 16 + TimescaleDB + pgvector (and an optional all-in-Docker stack) |
 
 ## Run locally
 
-Current state: **MVP Step 8 done**: the full student flow. A student opens Lab 1 and runs
+Current state: **MVP done (Steps 0–9)**: the full student and teacher flow, covered by
+end-to-end browser tests and a load check. A student opens Lab 1 and runs
 the pendulum on the server: 3D view (60 fps, with a 2D fallback), a scrolling live chart,
 controls generated from the parameter schema (damping changes live, other values on Reset),
 start/pause/resume/stop/reset, run results with CSV export, and tasks whose answers save as
@@ -112,7 +114,8 @@ The database uses port **5433** so it doesn't clash with a locally installed Pos
 docker compose --profile app up --build
 ```
 For Docker mode, put `SEED_PASSWORD=<something 8+ chars>` in a root `.env` file first, so you know
-the demo password.
+the demo password. Ports already taken? Move them: `DB_PORT=5543 API_PORT=8100 WEB_PORT=5273`
+(add `-p <name>` to run a second, separate stack with its own database volume).
 
 **Demo data.** `dev.sh` runs the seed on every start; it is idempotent, so a second run changes
 nothing. It loads the pendulum twin, Lab 1 from `backend/seed_data/labs/`, and the demo people from
@@ -145,7 +148,23 @@ cd backend && uv sync && uv run pytest && uv run ruff check . && uv run mypy
 ```bash
 cd frontend && npm ci && npm run lint && npm run typecheck && npm test && npm run build
 ```
-CI runs the same checks on every push (`.github/workflows/ci.yml`).
+**End-to-end tests** (Playwright, real browser + real backend). They start their own API on a
+throwaway database (`twinlab_e2e_pw`, reset on every run) and a Vite server, so the development
+data is never touched. First time only: `npx playwright install chromium`.
+```bash
+cd frontend && npm run e2e
+```
+The same tests can check a stack that is already running, e.g. the Docker one:
+```bash
+cd frontend && E2E_BASE_URL=http://localhost:5173 E2E_PASSWORD=<its SEED_PASSWORD> npm run e2e
+```
+`npm run e2e:demo` runs them slowly and records a video of each test in `frontend/test-results/`
+(the demo recording).
+
+CI runs the same checks, including the E2E tests, on every push (`.github/workflows/ci.yml`).
+
+**Load check**: N students running the twin at once; see [docs/11_load_check.md](docs/11_load_check.md)
+for the commands and the numbers (20 and 50 concurrent runs hold 30 frames/s).
 
 **Try a live run without a UI** (backend running, e.g. via `dev.sh`):
 ```bash

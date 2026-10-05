@@ -1,10 +1,15 @@
+import threading
+import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from app.core import security
 from app.core.config import Settings
 from app.core.security import (
+    MAX_CONCURRENT_HASHES,
     Role,
     TokenError,
     create_access_token,
@@ -23,6 +28,29 @@ def test_password_hash_roundtrip():
 
 def test_verify_password_rejects_garbage_hash():
     assert not verify_password("not-a-hash", "anything")
+
+
+def test_password_checks_run_a_few_at_a_time(monkeypatch):
+    running = peak = 0
+    lock = threading.Lock()
+
+    class SlowHasher:
+        def verify(self, password_hash, password):
+            nonlocal running, peak
+            with lock:
+                running += 1
+                peak = max(peak, running)
+            time.sleep(0.02)
+            with lock:
+                running -= 1
+            return True
+
+    monkeypatch.setattr(security, "_hasher", SlowHasher())
+    with ThreadPoolExecutor(max_workers=20) as pool:
+        results = list(pool.map(lambda _: verify_password("h", "p"), range(20)))
+
+    assert all(results)
+    assert peak == MAX_CONCURRENT_HASHES
 
 
 def test_access_token_roundtrip():

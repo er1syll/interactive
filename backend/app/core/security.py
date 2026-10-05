@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -17,6 +18,12 @@ from .config import Settings, get_settings
 JWT_ALGORITHM = "HS256"
 
 _hasher = PasswordHasher()
+
+MAX_CONCURRENT_HASHES = 4
+"""Each argon2 hash or check takes 64 MiB for a moment. Without a cap, a burst of
+logins (a whole class at the start of a lab) multiplies that: 20 at once took the
+API process to ~1 GB in the load check. Extra callers wait in their worker thread."""
+_hash_slots = threading.BoundedSemaphore(MAX_CONCURRENT_HASHES)
 
 
 class Role(StrEnum):
@@ -36,12 +43,14 @@ class TokenClaims:
 
 
 def hash_password(password: str) -> str:
-    return _hasher.hash(password)
+    with _hash_slots:
+        return _hasher.hash(password)
 
 
 def verify_password(password_hash: str, password: str) -> bool:
     try:
-        return _hasher.verify(password_hash, password)
+        with _hash_slots:
+            return _hasher.verify(password_hash, password)
     except (VerificationError, InvalidHashError):
         return False
 
